@@ -22,6 +22,12 @@ $env:TAURI_CONFIG='{"identifier":"com.gamelauncher.test"}'; cargo build --releas
 
 Without `--features tauri/custom-protocol` the window stays empty, because the frontend is then not built in.
 
+## Release
+
+1. Raise the version in `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Build as in the README, then run `node scripts/package.mjs`. It checks the programs in `Vapor/`, adds all licenses and writes the zip and its checksum to `target/`.
+3. Commit, then create a release with the tag `v<version>` and attach both files. Vapor compares that tag with its own version to announce updates.
+
 ## Where what is
 
 Back, `src-tauri/src/`:

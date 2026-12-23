@@ -26,6 +26,7 @@ use std::process::Command;
 use std::time::Duration;
 use store::{Game, change_games, find, now, now_secs};
 use tauri::{AppHandle, Emitter, Manager};
+use windows_sys::Win32::UI::WindowsAndMessaging::{IDOK, MB_ICONINFORMATION, MB_OKCANCEL, MessageBoxW};
 
 const TRACK_SECS: u64 = 15;
 
@@ -303,7 +304,21 @@ fn open_uri(uri: &str) -> Command {
     cmd
 }
 
+/// Without WebView2 there is no window that could say so, Vapor would just not appear.
+fn ask_for_webview2() {
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let text = wide("Vapor braucht WebView2 von Microsoft, das auf diesem PC fehlt. OK öffnet die Seite zum Herunterladen.\n\nVapor needs WebView2 from Microsoft, which is missing on this PC. OK opens the download page.");
+    // SAFETY: both texts end with a zero and outlive the call.
+    let answer = unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), wide("Vapor").as_ptr(), MB_OKCANCEL | MB_ICONINFORMATION) };
+    if answer == IDOK {
+        let _ = feeds::open_article("https://developer.microsoft.com/microsoft-edge/webview2/".into());
+    }
+}
+
 pub fn run() {
+    if tauri::webview_version().is_err() {
+        return ask_for_webview2();
+    }
     let pictures = thumbs::start();
     tauri::Builder::default()
         // First plugin: a second start only brings the running window up, two would count playtime twice.
