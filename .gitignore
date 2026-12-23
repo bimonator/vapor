@@ -1,0 +1,8 @@
+/target
+/src-tauri/gen/schemas
+# The finished program with everything it needs next to it
+/Vapor
+# Private notes and reference pictures
+/PLAN.md
+/SESSION_HANDOVER.md
+/referenzbilder

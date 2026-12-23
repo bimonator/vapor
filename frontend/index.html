@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vapor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></g></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+    <symbol id="i-pad-cross" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 6l12 12M18 6L6 18"/></g></symbol>
+    <symbol id="i-pad-circle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="8"/></g></symbol>
+    <symbol id="i-pad-square" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 5h14v14H5z"/></g></symbol>
+    <symbol id="i-pad-triangle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 4l9 16H3z"/></g></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="9" r="6"/><path d="M8.500 14L7 21l5-3 5 3-1.500-7"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></g></symbol>
+    <symbol id="i-cog" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.500"/><circle cx="12" cy="12" r="9.500" stroke-width="3" pathLength="16" stroke-dasharray="1 1" stroke-dashoffset="-.5"/></g></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></g></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><g fill="var(--fill, none)" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 20S4 15 4 9a4 4 0 018-1.500A4 4 0 0120 9c0 6-8 11-8 11z"/></g></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M7 4l13 8-13 8z" fill="currentColor"/></g></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 3v11M8 10l4 4 4-4M5 20h14"/></g></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 12h12"/></g></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><rect x="6" y="6" width="12" height="12" rx="1"/></g></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><rect x="5" y="9" width="10" height="10" rx="1"/><path d="M9 9V5h10v10h-4"/></g></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 6l12 12M18 6L6 18"/></g></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M15 5l-7 7 7 7"/></g></symbol>
+    <symbol id="i-fwd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 5l7 7-7 7"/></g></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 9l6 6 6-6"/></g></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 5v14M5 12h14"/></g></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 7h16M4 12h16M4 17h16"/></g></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/></g></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M8 9h5M8 13h5"/></g></symbol>
+    <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol>
+    <symbol id="i-ghost" viewBox="8 8 84 84"><g fill="currentColor"><circle cx="50" cy="30" r="19"/><circle cx="70.9" cy="45.2" r="19"/><circle cx="62.9" cy="69.8" r="19"/><circle cx="37.1" cy="69.8" r="19"/><circle cx="29.1" cy="45.2" r="19"/><circle cx="50" cy="52" r="25"/></g><g fill="#14161b"><ellipse cx="39" cy="50" rx="6" ry="9"/><ellipse cx="61" cy="50" rx="6" ry="9"/></g></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 6h16v14H4zM4 11h16M8 3v4M16 3v4"/></g></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path fill="currentColor" d="M4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" d="M5 13l4 4L19 7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol>
+  </svg>
+
+  <!-- start: the ghost floats in and takes its place in the title bar, intro.js draws it -->
+  <div id="intro" aria-hidden="true"><div class="veil"></div></div>
+
+  <!-- the picture of the game goes on behind the whole window, stage.js -->
+  <div id="glow" aria-hidden="true"><canvas width="120" height="72"></canvas><canvas width="120" height="72"></canvas></div>
+
+  <header class="topbar" data-tauri-drag-region>
+    <button id="menuBtn" class="brand" popovertarget="mLauncher" aria-label="Menü"><svg class="mark-ghost"><use href="#i-ghost"/></svg><span>Vapor</span><svg class="small"><use href="#i-chevron"/></svg></button>
+    <button id="backBtn" class="arrow" aria-label="Zurück"><svg><use href="#i-back"/></svg></button>
+    <button id="fwdBtn" class="arrow" aria-label="Vor"><svg><use href="#i-fwd"/></svg></button>
+    <nav class="slider" aria-label="Bereiche">
+      <button class="tab active" id="libTab">Bibliothek</button>
+      <button class="tab" id="pickTab">Spieltipp</button>
+      <button class="tab" id="newsTab">News</button>
+      <button class="tab" id="shopTab" popovertarget="mShops">Shops</button>
+    </nav>
+    <div class="grow" data-tauri-drag-region></div>
+    <button class="tool" id="updateBtn" title="Update"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path class="tip" d="M12 4v11M7 11l5 5 5-5"/><path class="floor" d="M4 20h16"/></g></svg><span>Update</span></button>
+    <button class="tool" id="githubBtn" title="GitHub">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <defs><clipPath id="hatch"><path d="M-6-14h36v26h-7a11 11 0 0 1-22 0h-7z"/></clipPath></defs>
+        <circle class="ring" cx="12" cy="12" r="10"/>
+        <g clip-path="url(#hatch)"><g class="cat">
+          <path class="tail" d="M7 21c-5 0-6-4-4-8"/>
+          <path d="M5 4l5 2h4l5-2v7a7 6 0 0 1-3 5v10H8V16a7 6 0 0 1-3-5z"/>
+          <g class="cat-eyes"><rect x="8" y="9" width="2" height="4"/><rect x="14" y="9" width="2" height="4"/></g>
+        </g></g>
+        <use class="mark" href="#i-github" width="24" height="24"/>
+        <path class="star" d="M22-7l1.8 3.7 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/>
+      </svg><span>GitHub</span></button>
+    <button class="tool" id="gearBtn" aria-label="Einstellungen" title="Einstellungen"><svg><use href="#i-cog"/></svg></button>
+    <button class="win" id="minBtn" aria-label="Minimieren"><svg><use href="#i-min"/></svg></button>
+    <button class="win" id="maxBtn" aria-label="Maximieren"><svg><use href="#i-max"/></svg></button>
+    <button class="win close" id="quitBtn" aria-label="Schließen"><svg><use href="#i-close"/></svg></button>
+  </header>
+  <div popover id="mLauncher" class="popup">
+    <button id="menuAdd">Spiel hinzufügen</button>
+    <button id="menuEmus">Emulatoren</button>
+    <button id="menuImport">Bibliotheken neu einlesen</button>
+    <button id="settingsBtn">Einstellungen</button>
+    <button id="exitBtn">Beenden</button>
+  </div>
+
+  <div popover id="mShops" class="popup">
+    <button data-shop="https://store.steampowered.com/">Steam</button>
+    <button data-shop="https://store.epicgames.com/">Epic Games<small>Browser</small></button>
+    <button data-shop="https://www.gog.com/">GOG<small>Browser</small></button>
+    <button data-shop="https://store.playstation.com/">PlayStation Store<small>Browser</small></button>
+  </div>
+
+  <div popover id="filterMenu" class="popup"></div>
+  <div popover id="gameMenu" class="popup"></div>
+  <div popover id="installMenu" class="popup"></div>
+
+  <div class="layout">
+    <aside>
+      <button id="homeBtn" class="home"><svg><use href="#i-grid"/></svg><span>Alle Spiele</span></button>
+      <div class="filterbar">
+        <button id="filterBtn" popovertarget="filterMenu"><span></span><svg><use href="#i-chevron"/></svg></button>
+        <button id="filterClear" class="square" aria-label="Filter löschen" title="Filter löschen" hidden><svg><use href="#i-close"/></svg></button>
+        <label class="search" title="Suchen">
+          <input id="filter" type="search" placeholder="Suchen" aria-label="Spiele suchen">
+          <svg><use href="#i-search"/></svg>
+        </label>
+      </div>
+      <div id="list"></div>
+      <button id="catNew" class="quiet"><svg><use href="#i-add"/></svg>Neue Kategorie</button>
+    </aside>
+
+    <main>
+      <div id="backdrop" aria-hidden="true"><div><img alt="" crossorigin="anonymous"></div><div><img alt="" crossorigin="anonymous"></div></div>
+      <section id="home" hidden>
+        <div id="stage" hidden>
+          <div class="stage-text">
+            <img id="stageLogo" alt="" hidden>
+            <h1 id="stageTitle"></h1>
+            <p id="stageMeta"></p>
+            <div class="row">
+              <button id="stagePlay" class="play"><svg><use href="#i-play"/></svg><span>Spielen</span></button>
+              <button id="stageOpen" class="ghost">Spielseite</button>
+            </div>
+          </div>
+          <button id="daily" hidden>
+            <svg class="crown" viewBox="0 0 64 48" aria-hidden="true">
+              <defs><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe9a3"/><stop offset=".55" stop-color="#f2b933"/><stop offset="1" stop-color="#b87710"/></linearGradient></defs>
+              <path d="M8 40 4 14l14 9L32 6l14 17 14-9-4 26q-24 6-48 0z" fill="url(#gold)" stroke="#8a5608" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M9 34q23 6 46 0" fill="none" stroke="#fff3c9" stroke-width="2" opacity=".7"/>
+              <g fill="#ffe08a" stroke="#8a5608" stroke-width="2"><circle cx="5" cy="12" r="4"/><circle cx="32" cy="6" r="4"/><circle cx="59" cy="12" r="4"/></g>
+            </svg>
+            <img id="dailyArt" alt="">
+            <span><small>Spiel des Tages</small><b id="dailyName"></b><small id="dailyCount"></small></span>
+          </button>
+          <div class="table">
+            <button id="fanPrev" class="turn" aria-label="Vorheriges Spiel"><svg><use href="#i-back"/></svg></button>
+            <div id="fan"></div>
+            <button id="fanNext" class="turn" aria-label="Nächstes Spiel"><svg><use href="#i-fwd"/></svg></button>
+          </div>
+        </div>
+        <div id="breaking" role="status" hidden></div>
+        <div class="grid-head">
+          <h2 id="allTitle">Alle Spiele</h2>
+          <div class="select"><select id="sort" aria-label="Sortierung">
+            <option value="name">Alphabetisch</option>
+            <option value="last_played">Zuletzt gespielt</option>
+            <option value="playtime">Spielzeit</option>
+          </select><svg><use href="#i-chevron"/></svg></div>
+        </div>
+        <div id="grid"></div>
+        <p id="noHits" class="muted" hidden>Kein Spiel passt zu Suche und Filter.</p>
+        <p id="empty" class="muted" hidden>Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster.</p>
+      </section>
+
+      <section id="newsPage" hidden>
+        <div class="page-head">
+          <h1>News</h1>
+          <div class="segments slider" role="group" aria-label="Ansicht">
+            <button data-view="all" aria-pressed="true">Alles</button>
+            <button data-view="articles" aria-pressed="false">Meldungen</button>
+            <button data-view="offers" aria-pressed="false">Angebote</button>
+          </div>
+          <div class="grow"></div>
+          <div class="select"><select id="feedSource" aria-label="Quelle filtern"></select><svg><use href="#i-chevron"/></svg></div>
+          <button id="feedRefresh" class="square" aria-label="Neu laden" title="Neu laden"><svg><use href="#i-refresh"/></svg></button>
+        </div>
+        <p id="feedNote" class="muted" role="status"></p>
+        <div id="feed"></div>
+      </section>
+
+      <section id="pickPage" hidden>
+        <div id="wall" aria-hidden="true"></div>
+        <h1>Was zock ich heute</h1>
+        <p id="pickNone" class="muted" hidden>Noch ist kein Spiel installiert</p>
+        <button id="surprise" class="play">Überrasch mich</button>
+        <div id="moods" class="chips" role="group" aria-label="Laune"></div>
+        <div id="pickTable">
+          <span id="dealer"></span>
+          <div id="deckRow">
+            <button id="deckLeft" class="square" aria-label="Karte nach links weglegen"><svg><use href="#i-back"/></svg></button>
+            <div id="deck" aria-hidden="true"></div>
+            <button id="deckRight" class="square" aria-label="Karte nach rechts weglegen"><svg><use href="#i-fwd"/></svg></button>
+          </div>
+          <div id="tip" role="status">
+            <h2 id="tipName"></h2>
+            <p id="tipMeta" class="muted"></p>
+          </div>
+          <div class="row">
+            <button id="tipPlay" class="play"><svg><use href="#i-play"/></svg><span>Spielen</span></button>
+            <button id="tipOpen" class="ghost">Spielseite</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="settingsPage" class="form" hidden>
+        <h1>Einstellungen</h1>
+        <div class="setting">
+          <h2>Design</h2>
+          <div>
+            <div class="switch"><span>Theme<small id="themeName"></small></span><button id="themeBtn">Ändern</button></div>
+            <label><span>Sprache</span> <span class="select"><select id="langSelect">
+              <option value="">Wie Windows</option>
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+            </select><svg><use href="#i-chevron"/></svg></span></label>
+          </div>
+        </div>
+        <div class="setting">
+          <h2>Start</h2>
+          <div>
+            <label class="switch"><span>Mit Windows starten</span><input id="autoSwitch" type="checkbox" role="switch"><i></i></label>
+            <label class="switch"><span>Dabei minimiert bleiben</span><input id="minSwitch" type="checkbox" role="switch"><i></i></label>
+            <label class="switch"><span>Startanimation</span><input id="introSwitch" type="checkbox" role="switch"><i></i></label>
+          </div>
+        </div>
+        <div class="setting">
+          <h2>Konten</h2>
+          <div>
+            <div id="accounts" role="status"></div>
+            <small>Du meldest dich direkt beim Anbieter an, Vapor speichert kein Passwort. Installierte Spiele von Steam, Ubisoft, Rockstar und EA findet Vapor ohne Anmeldung</small>
+          </div>
+        </div>
+        <div class="setting">
+          <h2>Spieleordner</h2>
+          <div>
+            <div class="switch"><span><b id="folderPath"></b><small>Für Spiele ohne Launcher, ein Unterordner pro Spiel</small></span><span class="row"><button id="folderForget">Vergessen</button><button id="folderBtn">Auswählen</button></span></div>
+          </div>
+        </div>
+        <div class="setting">
+          <h2>Controller</h2>
+          <div>
+            <label class="switch"><span>Eigene Lichtfarbe<small>DualSense und DualShock 4</small></span><input id="lightOn" type="checkbox" role="switch"><i></i></label>
+            <label class="switch" id="lightRow"><span>Farbe</span><input id="light" type="color" value="#3aa0ff"></label>
+            <div class="switch"><span>Firmware<small>Geht nur mit Sonys Programm</small></span><button id="firmwareBtn">Programm holen</button></div>
+          </div>
+        </div>
+        <div class="setting">
+          <h2>Schönere Cover</h2>
+          <form id="keyForm">
+            <div class="switch"><span>SteamGridDB<small id="keyState" role="status"></small></span><button type="button" id="keyForget" hidden>Key löschen</button></div>
+            <details id="keyGuide">
+              <summary><svg><use href="#i-chevron"/></svg>So bekommst du den kostenlosen Key</summary>
+              <ol>
+                <li><button type="button" id="keyPage">Seite öffnen</button> und mit Steam anmelden</li>
+                <li>Noch einmal „Seite öffnen“, dann „Generate API Key“</li>
+                <li>Key kopieren und hier einfügen</li>
+              </ol>
+            </details>
+            <div class="row">
+              <input id="key" type="password" autocomplete="off" aria-label="API-Key" placeholder="Key einfügen" required>
+              <button class="primary">Speichern</button>
+            </div>
+          </form>
+        </div>
+        <div class="setting">
+          <h2>Fehler melden</h2>
+          <form id="bugForm">
+            <label>Was geht nicht <input id="bugTitle" required maxlength="120"></label>
+            <label>Was hast du davor gemacht <textarea id="bugText" rows="3" maxlength="1200"></textarea></label>
+            <label id="bugErrorRow" class="check" hidden><input id="bugError" type="checkbox" checked><span>Letzte Fehlermeldung anhängen<small id="bugErrorText"></small></span></label>
+            <div class="row"><button class="primary">Auf GitHub öffnen</button><small>Ohne Ordnerpfade und deinen Namen. Abschicken tust du dort</small></div>
+          </form>
+        </div>
+        <p id="version" class="muted"></p>
+      </section>
+
+      <section id="page" hidden>
+        <div class="hero">
+          <img id="logo" alt="">
+          <h1 id="title"></h1>
+        </div>
+        <div class="playbar">
+          <button id="playBtn" class="play"><svg><use href="#i-play"/></svg><span>Spielen</span></button>
+          <button id="playMore" class="play more" aria-label="Spieloptionen"><svg><use href="#i-chevron"/></svg></button>
+          <div class="stat"><span>Zuletzt gespielt</span><b id="lastPlayed"></b></div>
+          <div class="stat"><svg><use href="#i-clock"/></svg><span>Spielzeit</span><b id="playtime"></b></div>
+          <div class="stat" id="achStat" hidden><svg><use href="#i-medal"/></svg><span>Errungenschaften</span><b><span id="achCount"></span><i class="bar"><i id="achBar"></i></i></b></div>
+          <div class="stat" id="updateStat" hidden><svg><use href="#i-wrench"/></svg><span>Letztes Update</span><b id="lastUpdate"></b></div>
+          <div class="stat" id="releaseStat" hidden><svg><use href="#i-calendar"/></svg><span id="releaseText"></span><b id="release"></b></div>
+          <div class="grow"></div>
+          <div class="tools">
+          <button id="storeBtn" class="square" aria-label="Shopseite" title="Shopseite"><svg><use href="#i-info"/></svg></button>
+          <button id="favBtn" class="square" aria-label="Favorit" title="Favorit"><svg><use href="#i-heart"/></svg></button>
+          <button id="dotsBtn" class="square" aria-label="Mehr" title="Mehr"><svg><use href="#i-dots"/></svg></button>
+          </div>
+        </div>
+        <div id="links" class="links"></div>
+        <div class="columns">
+          <div>
+            <div id="featured"></div>
+            <h3>Neuigkeiten und Updates</h3>
+            <div id="news"></div>
+          </div>
+          <div>
+            <div id="padPanel" hidden></div>
+            <div id="achPanel"></div>
+            <div id="goals"></div>
+            <div id="market"></div>
+            <div id="storage"></div>
+            <h3>Info</h3>
+            <dl id="info" class="panel"></dl>
+            <div id="world" aria-hidden="true"><canvas id="scene"></canvas></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <button id="addBtn" class="quiet"><svg><use href="#i-add"/></svg>Spiel hinzufügen</button>
+    <span id="status" role="status"></span>
+    <span id="count"></span>
+  </footer>
+
+  <dialog id="props">
+    <div class="body">
+      <h2>Eigenschaften</h2>
+      <form id="propsForm">
+        <label>Name <input id="propName" required></label>
+        <label id="pathRow">Programm <input id="propPath"></label>
+        <label id="argsRow">Startoptionen <input id="propArgs" placeholder="-windowed"></label>
+        <button class="primary">Speichern</button>
+      </form>
+      <h3>Genre und Merkmale</h3>
+      <div id="labelChips" class="chips"></div>
+      <h3>Bilder und Name aus dem Netz</h3>
+      <form id="searchForm" class="row">
+        <input id="query" aria-label="Spielname für die Suche" required>
+        <button>Online suchen</button>
+      </form>
+      <div id="keyHint" class="row"><small>Gesucht wird bei Steam und in freien Sammlungen für Konsolenspiele. Mit einem kostenlosen Key von SteamGridDB gibt es mehr Auswahl.</small><button id="keyHintBtn">Key eintragen</button></div>
+      <ul id="results"></ul>
+      <div id="picker" hidden>
+        <div class="row">
+          <strong id="pickName"></strong>
+          <button id="pickBack">Andere Treffer</button>
+          <button id="pickAll" class="primary">Name und alle Bilder</button>
+        </div>
+        <div class="segments slider" role="group" aria-label="Bildart">
+          <button data-kind="cover">Cover</button>
+          <button data-kind="hero">Banner</button>
+          <button data-kind="logo">Logo</button>
+          <button data-kind="icon">Symbol</button>
+        </div>
+        <div id="choices"></div>
+      </div>
+      <div class="row">
+        <span class="muted">Eigene Datei:</span>
+        <button data-art="cover">Cover</button>
+        <button data-art="hero">Banner</button>
+        <button data-art="logo">Logo</button>
+        <button data-art="icon">Symbol</button>
+      </div>
+      <p id="propsStatus" role="status"></p>
+      <div class="row end">
+        <button id="removeBtn">Aus Bibliothek entfernen</button>
+        <button id="propsClose">Schließen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="emus">
+    <div class="body">
+      <h2>Emulatoren</h2>
+      <p class="muted">Emulator und Spieleordner einmal wählen, danach findet Vapor die Spiele selbst. Spiele, BIOS und Schlüssel bringst du mit.</p>
+      <ul id="emuList"></ul>
+      <form id="emuForm">
+        <h3 id="emuFormTitle">Emulator einrichten</h3>
+        <label>Emulator <span class="select"><select id="emuPreset"></select><svg><use href="#i-chevron"/></svg></span></label>
+        <label>Name <input id="emuName" required></label>
+        <label>Konsole <input id="emuSystem" required></label>
+        <label>Programm <span class="row"><input id="emuExe" required readonly><button type="button" id="emuExeBtn">Auswählen</button></span></label>
+        <label>Spieleordner <span class="row"><input id="emuFolder" required readonly><button type="button" id="emuFolderBtn">Auswählen</button></span></label>
+        <label>Startbefehl, {rom} steht für die Spieldatei <input id="emuArgs" required></label>
+        <div class="row">
+          <button class="primary">Speichern und suchen</button>
+          <button type="button" id="emuReset" hidden>Abbrechen</button>
+        </div>
+      </form>
+      <h3>PC-Port</h3>
+      <p class="muted">Selbst kompilierte Spiele, die ohne Emulator laufen.</p>
+      <div class="row"><button id="portBtn">.exe hinzufügen</button></div>
+      <p id="emuStatus" role="status"></p>
+      <div class="row end"><button id="emuScan">Ordner neu durchsuchen</button><button id="emuClose">Schließen</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="themeAsk">
+    <form method="dialog" class="body">
+      <h2>Möchtest du ein Theme?</h2>
+      <p class="muted">Es färbt Vapor und bringt eine kleine Pixelwelt mit. Ändern geht jederzeit in den Einstellungen.</p>
+      <div class="row end"><button value="yes">Themes ansehen</button><button class="primary" autofocus>Ohne Theme</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="themes">
+    <div class="body">
+      <h2>Theme</h2>
+      <button id="noTheme">Kein Theme, grau und grün</button>
+      <div id="themeList"></div>
+    </div>
+  </dialog>
+
+  <dialog id="folderAsk">
+    <div class="body">
+      <h2>Hast du einen Ordner für Spiele ohne Launcher?</h2>
+      <p class="muted">Vapor behält ihn im Blick. Was du dort hineinlegst, steht kurz darauf mit Cover und Infos in deiner Bibliothek. In den Einstellungen kannst du ihn jederzeit ändern.</p>
+      <form method="dialog" class="row end"><button>Hab ich nicht</button><button type="button" id="folderPick" class="primary">Ordner auswählen</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="dropAsk">
+    <div class="body">
+      <h2 id="dropName"></h2>
+      <p id="dropText" class="muted"></p>
+      <form method="dialog" class="row end"><button>Behalten</button><span id="dropYes"></span></form>
+    </div>
+  </dialog>
+
+  <dialog id="achAll">
+    <div class="body">
+      <h2>Errungenschaften</h2>
+      <ul id="achList"></ul>
+      <form method="dialog" class="row end"><button>Schließen</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="cat">
+    <form id="catForm" class="body">
+      <h2 id="catTitle"></h2>
+      <label>Name <input id="catName" required maxlength="40"></label>
+      <div id="catGames"></div>
+      <p id="catStatus" role="status"></p>
+      <div class="row end">
+        <button type="button" id="catDelete">Kategorie löschen</button>
+        <button type="button" id="catClose">Abbrechen</button>
+        <button class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script src="hints.js"></script>
+  <script src="library.js"></script>
+  <script src="stage.js"></script>
+  <script src="pixels.js"></script>
+  <script src="theme.js"></script>
+  <script src="pet.js"></script>
+  <script src="feed.js"></script>
+  <script src="emulators.js"></script>
+  <script src="storage.js"></script>
+  <script src="settings.js"></script>
+  <script src="pads.js"></script>
+  <script src="market.js"></script>
+  <script src="game.js"></script>
+  <script src="wall.js"></script>
+  <script src="pick.js"></script>
+  <script src="tips.js"></script>
+  <script src="intro.js"></script>
+</body>
+</html>

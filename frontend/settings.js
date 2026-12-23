@@ -1,0 +1,155 @@
+// Settings page: every switch saves at once. Autostart lives in Windows, the rest in localStorage or the backend.
+
+function showKey(text, className = '') {
+  $('keyState').textContent = text;
+  $('keyState').className = className;
+}
+const KEY_FITS = () => t`Key passt. Bilder kommen jetzt zuerst von SteamGridDB`;
+/** Asks SteamGridDB, so the line says whether the key works and not only that there is one. */
+async function keyState() {
+  if (!$('keyState').textContent) showKey(t`Key wird geprüft …`);
+  const state = await invoke('sgdb_state');
+  if (state === 'none') showKey(t`Noch kein Key gespeichert`);
+  else if (state === 'ok') fetching || showKey(KEY_FITS(), 'ok');
+  else showKey(tr(state), 'bad');
+  $('keyGuide').open = state === 'none';
+  $('keyForget').hidden = state === 'none';
+}
+let fetching = false;
+listen('sgdb-progress', ({ payload: [done, total] }) => {
+  fetching = total > 0;
+  showKey(fetching ? t`Key passt. Bilder werden geholt, ${done} von ${total}` : KEY_FITS(), 'ok');
+});
+
+async function showAutostart() {
+  const { on, minimized } = await invoke('autostart');
+  $('autoSwitch').checked = on;
+  $('minSwitch').checked = on && minimized;
+  $('minSwitch').disabled = !on;
+}
+
+// --- accounts at Epic and GOG ---
+async function showAccounts() {
+  const list = await invoke('accounts');
+  $('accounts').replaceChildren(...list.map(({ shop, name, expired }) => {
+    const count = games.filter(g => g.source === shop && !g.hidden).length;
+    const note = name === null ? t`Nicht angemeldet` : expired ? t`Anmeldung abgelaufen` : [name, count === 1 ? t`1 Spiel` : t`${count} Spiele`].filter(Boolean).join(' · ');
+    const signIn = el('button', { textContent: t`Anmelden`, onclick: () => run(() => invoke('sign_in', { shop })) });
+    const signOut = el('button', { textContent: t`Abmelden`, title: t`Nicht installierte Spiele verschwinden aus der Bibliothek` });
+    if (name !== null) holdable(signOut, () => run(async () => {
+      await invoke('sign_out', { shop });
+      await refresh();
+      await showAccounts();
+    }));
+    return el('div', { className: 'switch' }, el('span', { textContent: SOURCES[shop] }, el('small', { textContent: note, className: expired ? 'bad' : '' })),
+      el('span', { className: 'row' }, ...(name !== null ? [signOut] : []), ...(name === null || expired ? [signIn] : [])));
+  }));
+}
+// The login window has closed itself.
+listen('account', ({ payload: { shop, error } }) => run(async () => {
+  if (error) throw error;
+  await showAccounts();
+  const n = await invoke('sync_account', { shop });
+  await refresh();
+  await showAccounts();
+  await importAll(); // icons and genres
+  say(n === 1 ? t`1 Spiel von ${SOURCES[shop]} dazugekommen` : t`${n} Spiele von ${SOURCES[shop]} dazugekommen`);
+}, t`Lese Bibliotheken …`));
+
+const loadSettings = () => run(async () => {
+  $('bugErrorRow').hidden = !lastError;
+  $('bugErrorText').textContent = tr(lastError);
+  $('version').textContent = `Vapor ${await window.__TAURI__.app.getVersion()}`;
+  await showAutostart();
+  await showAccounts();
+  await showFolder();
+  await keyState();
+});
+
+// --- light of the controller ---
+const padLight = JSON.parse(localStorage.getItem('padLight')) ?? { on: false, color: '#3aa0ff' };
+function sendLight() {
+  localStorage.setItem('padLight', JSON.stringify(padLight));
+  $('lightRow').hidden = !padLight.on;
+  return invoke('set_light', { rgb: padLight.on ? [1, 3, 5].map(at => parseInt(padLight.color.slice(at, at + 2), 16)) : null });
+}
+$('lightOn').checked = padLight.on;
+$('light').value = padLight.color;
+$('lightOn').onchange = e => run(() => { padLight.on = e.target.checked; return sendLight(); });
+$('light').onchange = e => run(() => { padLight.color = e.target.value; return sendLight(); });
+sendLight();
+$('firmwareBtn').onclick = () => openArticle(`https://controller.dl.playstation.net/controller/lang/${LANG === 'de' ? 'de' : 'en'}/2100004.html`);
+
+// --- the user's own game folder ---
+async function showFolder() {
+  const path = await invoke('game_folder');
+  $('folderPath').textContent = path || t`Noch kein Ordner ausgewählt`;
+  $('folderForget').hidden = !path;
+  return path;
+}
+const pickFolder = () => run(async () => {
+  const path = await open({ directory: true, title: t`Ordner mit deinen Spielen wählen` });
+  if (!path) return;
+  await invoke('set_game_folder', { path });
+  $('folderAsk').close();
+  await showFolder();
+  importAll();
+});
+$('folderBtn').onclick = $('folderPick').onclick = pickFolder;
+holdable($('folderForget'), () => run(async () => {
+  await invoke('set_game_folder', { path: '' });
+  await showFolder();
+}));
+/** Once, also for those who had Vapor before there was the folder. Resolves when the question is answered. */
+async function askFolder() {
+  if (localStorage.getItem('folderAsked') || await invoke('game_folder')) return;
+  localStorage.setItem('folderAsked', 'yes');
+  $('folderAsk').showModal();
+  await new Promise(done => $('folderAsk').addEventListener('close', done, { once: true }));
+}
+
+$('settingsBtn').onclick = $('gearBtn').onclick = () => show('settings');
+$('autoSwitch').onchange = $('minSwitch').onchange = () => run(async () => {
+  try {
+    await invoke('set_autostart', { on: $('autoSwitch').checked, minimized: $('minSwitch').checked });
+  } finally {
+    await showAutostart(); // what Windows really has now
+  }
+});
+$('introSwitch').checked = localStorage.getItem('intro') !== 'off';
+$('introSwitch').onchange = e => localStorage.setItem('intro', e.target.checked ? 'on' : 'off');
+
+$('langSelect').value = localStorage.getItem('lang') ?? '';
+$('langSelect').onchange = e => {
+  localStorage.setItem('lang', e.target.value);
+  sessionStorage.setItem('open', 'settings'); // come back here
+  location.reload();
+};
+
+$('keyPage').onclick = () => run(() => invoke('open_key_page'));
+holdable($('keyForget'), () => run(async () => {
+  await invoke('set_sgdb_key', { key: '' });
+  await keyState();
+}));
+$('keyForm').onsubmit = e => {
+  e.preventDefault();
+  run(async () => {
+    showKey(t`Key wird geprüft …`);
+    try {
+      await invoke('set_sgdb_key', { key: $('key').value });
+    } catch (e) {
+      return showKey(t`${tr(String(e))}. Der Key wurde nicht gespeichert`, 'bad');
+    }
+    $('key').value = '';
+    showKey(KEY_FITS(), 'ok');
+    $('keyGuide').open = false;
+    $('keyForget').hidden = false;
+    await invoke('sgdb_refresh');
+  });
+};
+
+$('bugForm').onsubmit = e => {
+  e.preventDefault();
+  const error = lastError && $('bugError').checked ? lastError : '';
+  run(() => invoke('report_bug', { title: $('bugTitle').value, text: $('bugText').value, error }));
+};
