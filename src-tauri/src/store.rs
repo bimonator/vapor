@@ -1,6 +1,7 @@
 //! games.json: the only place that reads or writes the library.
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -96,13 +97,43 @@ pub fn parse_games(json: &str) -> serde_json::Result<Vec<Game>> {
     Ok(games)
 }
 
-// A broken file is an error, not an empty library, so it is never overwritten.
-pub fn read_games(file: &Path) -> Result<Vec<Game>, String> {
+/// Replaces a file as a whole. On the disk before it gets its name, so a power cut leaves the old one or the new one.
+pub fn save(file: &Path, content: impl AsRef<[u8]>) -> Result<(), String> {
+    let tmp = file.with_extension("tmp");
+    let mut out = fs::File::create(&tmp).map_err(err)?;
+    out.write_all(content.as_ref()).and_then(|()| out.sync_all()).map_err(err)?;
+    drop(out);
+    fs::rename(&tmp, file).map_err(err)
+}
+
+/// None = there is no such file.
+fn read_one(file: &Path) -> Result<Option<Vec<Game>>, String> {
     match fs::read_to_string(file) {
-        Ok(s) => parse_games(&s).map_err(|e| format!("{}: {e}", file.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Ok(s) => parse_games(&s).map(Some).map_err(|e| format!("{}: {e}", file.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(err(e)),
     }
+}
+
+/// If games.json is broken or gone, the version before it. If that is no use either, a broken file is an error, not an empty library.
+pub fn read_games(file: &Path) -> Result<Vec<Game>, String> {
+    match read_one(file) {
+        Ok(Some(games)) => Ok(games),
+        first => match read_one(&file.with_extension("bak")) {
+            Ok(Some(games)) => Ok(games),
+            _ => first.map(Option::unwrap_or_default),
+        },
+    }
+}
+
+fn write_games(file: &Path, games: &[Game]) -> Result<(), String> {
+    // Only a version that can be read becomes the spare one, a broken one is put aside.
+    match read_one(file) {
+        Ok(Some(_)) => fs::copy(file, file.with_extension("bak")).map(drop).map_err(err)?,
+        Err(_) => fs::rename(file, file.with_extension("broken")).map_err(err)?,
+        Ok(None) => {}
+    }
+    save(file, serde_json::to_string_pretty(games).map_err(err)?)
 }
 
 pub fn games(app: &AppHandle) -> Result<Vec<Game>, String> {
@@ -118,9 +149,7 @@ pub fn change_games<T>(app: &AppHandle, f: impl FnOnce(&mut Vec<Game>) -> Result
     let file = data_dir(app)?.join("games.json");
     let mut games = read_games(&file)?;
     let out = f(&mut games)?;
-    let tmp = file.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_string_pretty(&games).map_err(err)?).map_err(err)?;
-    fs::rename(&tmp, &file).map_err(err)?;
+    write_games(&file, &games)?;
     Ok(out)
 }
 
@@ -142,4 +171,31 @@ pub fn now() -> u128 {
 
 pub fn now_secs() -> u64 {
     (now() / 1_000_000_000) as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_library_comes_back_from_its_copy() {
+        let dir = std::env::temp_dir().join(format!("vapor-store-{}", now()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("games.json");
+        let game = |id: &str| Game { id: id.into(), source: "manual".into(), ..Game::default() };
+        let ids = || read_games(&file).map(|g| g.into_iter().map(|g| g.id).collect::<Vec<_>>().join(","));
+        assert_eq!(ids().unwrap(), "");
+        write_games(&file, &[game("a")]).unwrap();
+        write_games(&file, &[game("a"), game("b")]).unwrap();
+        assert_eq!(ids().unwrap(), "a,b");
+        fs::write(&file, [0; 40]).unwrap(); // what a power cut leaves behind
+        assert_eq!(ids().unwrap(), "a");
+        write_games(&file, &[game("a"), game("c")]).unwrap();
+        assert_eq!(ids().unwrap(), "a,c");
+        assert_eq!(read_one(&dir.join("games.bak")).unwrap().unwrap().len(), 1); // not replaced by the broken one
+        assert!(dir.join("games.broken").is_file());
+        fs::write(&file, "x").and_then(|()| fs::write(dir.join("games.bak"), "x")).unwrap();
+        assert!(ids().is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

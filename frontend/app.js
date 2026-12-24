@@ -1,6 +1,7 @@
 // State, title bar, sidebar, home view, import and adding games. The game page is in game.js.
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { open } = window.__TAURI__.dialog;
+const { listen } = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 
 const SOURCES = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', rockstar: 'Rockstar Games', ea: 'EA', emulator: t`Emulatoren`, manual: t`Eigene Spiele` };
@@ -41,6 +42,32 @@ async function run(task, busy = '') {
     lastError = String(e);
     say(lastError);
   }
+}
+
+// Answers from the last visit, also from before a restart: shown at once until the fresh one is there.
+const ROOM = 2e6; // characters, the page may keep about 5 million and the settings need some too
+const kept = key => { try { return JSON.parse(localStorage.getItem(`kept ${key}`)); } catch { return null; } };
+function keep(key, value) {
+  const text = JSON.stringify(value) ?? 'null';
+  const list = [[key, text.length], ...(kept('list') ?? []).filter(([k]) => k !== key)];
+  let used = 0;
+  const [fits, old] = [[], []];
+  for (const entry of list) (used += entry[1], used <= ROOM ? fits : old).push(entry);
+  for (const [k] of old) localStorage.removeItem(`kept ${k}`);
+  try {
+    if (fits[0]?.[0] === key) localStorage.setItem(`kept ${key}`, text);
+    localStorage.setItem('kept list', JSON.stringify(fits));
+  } catch { /* no room: then it is loaded again next time */ }
+}
+/** Paints what is kept, then what `answer` brings if that differs. `failed` only if there was nothing to show. */
+function paintTwice(key, answer, still, paint, failed = () => {}) {
+  const old = kept(key);
+  if (old) paint(old);
+  answer.then(now => {
+    if (still() && JSON.stringify(now) !== JSON.stringify(old)) paint(now);
+    keep(key, now);
+  }, () => { if (!old && still()) failed(); });
+  return !!old;
 }
 
 // Grey shapes in the size of what is coming.
@@ -124,8 +151,8 @@ function loaderMenu(g, from) {
   const elsewhere = () => run(async () => {
     if (await invoke('loader_place')) await beginLoad(g);
   });
-  if (loader.running?.id === g.id) menu.replaceChildren(row(t`Anhalten`, t`geht später weiter`, () => stopLoad(g, false)), ...(g.missing ? [drop()] : []));
-  else if (loader.unfinished.includes(g.id)) menu.replaceChildren(row(t`Weiter laden`, '', () => beginLoad(g)), drop());
+  if (loader.running?.id === g.id) menu.replaceChildren(row(t`Anhalten`, t`geht später weiter`, () => stopLoad(g, false)), ...(g.missing ? [el('hr'), drop()] : []));
+  else if (loader.unfinished.includes(g.id)) menu.replaceChildren(row(t`Weiter laden`, '', () => beginLoad(g)), el('hr'), drop());
   else menu.replaceChildren(
     el('small', { textContent: t`Installieren auf` }),
     ...(loader.place ? [row(loader.place, t`${gb(loader.free)} frei`, () => beginLoad(g))] : []),
@@ -317,6 +344,14 @@ async function refresh() {
   render();
 }
 
+/** Shows a change at once: `change` gets every game and returns it, a changed copy, or null. If the backend refuses, the refresh takes it back. */
+async function ahead(change, task) {
+  games = games.map(change).filter(Boolean);
+  seen = JSON.stringify(games);
+  render();
+  try { await task(); } finally { await refresh(); }
+}
+
 // A history entry is a game id, null for home, 'pick', 'news', 'settings', or the address of a Steam page.
 function goTo(entry) {
   say('');
@@ -436,10 +471,11 @@ function holdable(button, task) {
     e.preventDefault();
     if (!e.repeat) start();
   };
-  button.onclick = e => {
+  button.onclick = async e => {
     e.preventDefault();
     e.stopPropagation(); // a menu around it stays open
-    if (!e.detail && confirm(`${words}?`)) task(); // a screen reader can only click
+    // A screen reader can only click. The dialog plugin makes confirm() a promise, without await it would always be a yes.
+    if (!e.detail && await confirm(`${words}?`)) task();
   };
   return button;
 }
@@ -450,6 +486,15 @@ $('minBtn').onclick = () => appWindow.minimize();
 $('maxBtn').onclick = () => appWindow.toggleMaximize();
 $('quitBtn').onclick = $('exitBtn').onclick = () => appWindow.close();
 document.fonts.ready.then(renderNav);
+// Only sent while Vapor moves, packs or loads a game (lib.rs).
+let asking = false;
+listen('closing', async () => {
+  if (asking) return;
+  asking = true;
+  const sure = await confirm(t`Vapor arbeitet noch an einem Spiel. Wirklich beenden? Ein Download geht beim nächsten Mal weiter, Verschieben oder Packen beginnt von vorn.`).catch(() => true);
+  asking = false;
+  if (sure) appWindow.destroy();
+});
 const maxIcon = async () => {
   const on = await appWindow.isMaximized();
   $('maxBtn').firstElementChild.firstElementChild.setAttribute('href', on ? '#i-restore' : '#i-max');
@@ -465,7 +510,7 @@ async function importAll() {
   if (importing) return;
   importing = true;
   await run(async () => {
-    const own = await invoke('scan_folder');
+    const own = await invoke('scan_folder').catch(() => 0); // the launchers are read all the same
     const n = own + await invoke('import_games');
     await refresh();
     loadSizes();
@@ -502,7 +547,6 @@ $('addBtn').onclick = $('menuAdd').onclick = () => run(async () => {
   if (path) await addFile(path);
 });
 
-const { listen } = window.__TAURI__.event;
 listen('loader', ({ payload: now }) => {
   const name = games.find(g => g.id === now.id)?.name ?? '';
   if (now.done) return void run(async () => {

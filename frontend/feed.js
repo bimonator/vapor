@@ -155,20 +155,36 @@ const lookForFree = () => invoke('feed', { lang: LANG, country: FEED_COUNTRY, fr
 setTimeout(lookForFree, 8000);
 setInterval(lookForFree, 3600000);
 
+/** The news of the last visit, without offers that are over by now. */
+function lastFeed() {
+  const old = kept(`feed ${LANG}`);
+  const runs = o => !o.until || o.until > Date.now() / 1000;
+  return old && { ...old, offers: old.offers.filter(runs), free: old.free.filter(runs) };
+}
+
 async function loadFeed(fresh = false) {
   if (feed && !fresh && Date.now() - feedLoaded < 15 * 60000) return renderFeed();
   $('feedRefresh').disabled = true;
   $('feedNote').textContent = '';
   slide(document.querySelector('.segments'));
-  $('feed').className = '';
-  $('feed').replaceChildren(...skeleton('feed-lead'), el('div', { className: 'stories' }, ...skeleton('feed-story', 8)));
+  feed ??= lastFeed();
+  if (feed) {
+    renderFeedSources();
+    renderFeed();
+  } else {
+    $('feed').className = '';
+    $('feed').replaceChildren(...skeleton('feed-lead'), el('div', { className: 'stories' }, ...skeleton('feed-story', 8)));
+  }
   try {
     feed = await invoke('feed', { lang: LANG, country: FEED_COUNTRY, fresh });
     feedLoaded = Date.now();
-    renderFeedSources();
-    renderFeed();
+    keep(`feed ${LANG}`, feed);
+    if (tab === 'news') {
+      renderFeedSources();
+      renderFeed();
+    }
   } catch (e) {
-    $('feed').replaceChildren();
+    if (!feed) $('feed').replaceChildren();
     $('feedNote').textContent = tr(String(e));
   }
   $('feedRefresh').disabled = false;

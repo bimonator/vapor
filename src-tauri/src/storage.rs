@@ -41,6 +41,10 @@ impl Drop for Job {
     }
 }
 
+pub fn any_busy() -> bool {
+    BUSY.lock().is_ok_and(|b| b.is_some())
+}
+
 pub fn busy(id: &str) -> bool {
     BUSY.lock().is_ok_and(|b| b.as_deref() == Some(id))
 }

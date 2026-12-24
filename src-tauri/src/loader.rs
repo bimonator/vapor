@@ -69,7 +69,7 @@ fn change_plan(app: &AppHandle, f: impl FnOnce(&mut Plan)) -> Result<(), String>
     let _lock = PLAN.lock().map_err(err)?;
     let mut plan = read_plan(app)?;
     f(&mut plan);
-    fs::write(home(app)?.join("plan.json"), serde_json::to_string(&plan).map_err(err)?).map_err(err)
+    store::save(&home(app)?.join("plan.json"), serde_json::to_string(&plan).map_err(err)?)
 }
 
 /// Name of the game's folder. Letters, digits, space, - _ . only: legendary starts games through cmd.exe, where & or % mean something.
@@ -216,6 +216,10 @@ struct Running {
 }
 
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+
+pub fn any_loading() -> bool {
+    RUNNING.lock().is_ok_and(|r| r.is_some())
+}
 
 pub fn is_loading(id: &str) -> bool {
     RUNNING.lock().is_ok_and(|r| r.as_ref().is_some_and(|r| r.id == id))

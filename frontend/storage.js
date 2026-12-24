@@ -73,21 +73,17 @@ const chooseDir = () => run(async () => {
   if (id === current) loadStorage();
 });
 
-async function loadStorage() {
+function loadStorage() {
   const id = current;
   if (currentGame().missing) return $('storage').replaceChildren();
   const show = (...body) => $('storage').replaceChildren(el('h3', { textContent: t`Speicherplatz` }), el('div', { className: 'panel' }, ...body));
   // Sizes change while a job runs, so nothing is measured then.
   if (working) return show(el('div', { className: 'muted', textContent: t`Wird bearbeitet, Fortschritt steht unten.` }));
-  show(...skeleton('text-line', 2));
-  try {
-    const s = await invoke('storage_info', { id });
-    if (id !== current || working) return;
-    if (s.state === 'none') $('storage').replaceChildren();
-    else show(...storageBody(currentGame(), s));
-  } catch (e) {
-    if (id === current) show(el('div', { className: 'muted', textContent: tr(String(e)) }));
-  }
+  // Measuring reads the whole folder, so the last sizes stand there meanwhile. The backend checks again before it does anything.
+  const answer = invoke('storage_info', { id });
+  const paint = s => s.state === 'none' ? $('storage').replaceChildren() : show(...storageBody(currentGame(), s));
+  if (!paintTwice(`storage ${id}`, answer, () => id === current && !working, paint,
+    () => answer.catch(e => show(el('div', { className: 'muted', textContent: tr(String(e)) }))))) show(...skeleton('text-line', 2));
 }
 
 listen('storage-progress', e => say(e.payload));

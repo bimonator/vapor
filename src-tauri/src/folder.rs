@@ -37,7 +37,7 @@ fn read(app: &AppHandle) -> Result<Own, String> {
 }
 
 fn write(app: &AppHandle, own: &Own) -> Result<(), String> {
-    fs::write(file(app)?, serde_json::to_vec(own).map_err(err)?).map_err(err)
+    store::save(&file(app)?, serde_json::to_vec(own).map_err(err)?)
 }
 
 /// A folder on a local drive that can hold nothing but games. Drives as a whole and Windows' own folders would fill the library with programs.

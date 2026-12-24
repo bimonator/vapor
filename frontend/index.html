@@ -227,6 +227,10 @@
             <div class="switch"><span><b id="folderPath"></b><small>Für Spiele ohne Launcher, ein Unterordner pro Spiel</small></span><span class="row"><button id="folderForget">Vergessen</button><button id="folderBtn">Auswählen</button></span></div>
           </div>
         </div>
+        <div class="setting" id="removed" hidden>
+          <h2>Entfernte Spiele</h2>
+          <div id="removedList"></div>
+        </div>
         <div class="setting">
           <h2>Controller</h2>
           <div>
@@ -414,7 +418,7 @@
     <div class="body">
       <h2 id="dropName"></h2>
       <p id="dropText" class="muted"></p>
-      <form method="dialog" class="row end"><button>Behalten</button><span id="dropYes"></span></form>
+      <form method="dialog" class="row end"><span id="dropYes"></span><button>Behalten</button></form>
     </div>
   </dialog>
 

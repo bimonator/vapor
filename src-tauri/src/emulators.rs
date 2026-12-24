@@ -70,9 +70,7 @@ fn change<T>(app: &AppHandle, f: impl FnOnce(&mut Vec<Emulator>) -> Result<T, St
     let file = data_dir(app)?.join("emulators.json");
     let mut list = read(&file)?;
     let out = f(&mut list)?;
-    let tmp = file.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_string_pretty(&list).map_err(err)?).map_err(err)?;
-    fs::rename(&tmp, &file).map_err(err)?;
+    store::save(&file, serde_json::to_string_pretty(&list).map_err(err)?)?;
     Ok(out)
 }
 

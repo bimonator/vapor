@@ -94,10 +94,7 @@ fn read(app: &AppHandle, shop: Shop) -> Option<Account> {
 }
 
 fn write(app: &AppHandle, shop: Shop, account: &Account) -> Result<(), String> {
-    let file = file(app, shop)?;
-    let tmp = file.with_extension("tmp");
-    fs::write(&tmp, protect(&serde_json::to_vec(account).map_err(err)?, true)?).map_err(err)?;
-    fs::rename(&tmp, &file).map_err(err)
+    store::save(&file(app, shop)?, protect(&serde_json::to_vec(account).map_err(err)?, true)?)
 }
 
 // --- tokens ---

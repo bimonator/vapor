@@ -2,7 +2,9 @@
 
 # Vapor
 
-A game launcher for Windows that keeps Steam, Epic, GOG, emulators and your own `.exe` games in one library. Free, open source, no Vapor account, no tracking.
+A lightweight game launcher for Windows. Steam, Epic, GOG, emulators and your own `.exe` games stand in one library, so you no longer search through five launchers. Free, open source, no Vapor account, no tracking.
+
+> **This is a beta (0.5.4).** It is the first version meant for everyday use, but errors are still likely. If something goes wrong, please [tell us](https://github.com/bimonator/vapor/issues).
 
 **[Download Vapor](https://github.com/bimonator/vapor/releases/latest)** · [Anleitung auf Deutsch](README.de.md)
 
@@ -33,7 +35,24 @@ Steam itself has to be installed. Vapor finds your games, starts them, and hands
 
 ### Update or remove Vapor
 
-For a new version, close Vapor, download the new zip and replace the old folder. Your library stays, it lies elsewhere. To remove Vapor, turn off **Start with Windows** in the settings, then delete the Vapor folder and `%APPDATA%\com.gamelauncher.app`. Installed games stay on your PC.
+For a new version, close Vapor, download the new zip and replace the old folder. Your library stays, it lies elsewhere. To remove Vapor, turn off **Start with Windows** in the settings, then delete the Vapor folder and both folders named `com.gamelauncher.app`, in `%APPDATA%` and in `%LOCALAPPDATA%`. Installed games stay on your PC.
+
+## Light on your PC
+
+Vapor needs little, so your games get the rest. Measured with 141 games on one Windows 11 PC, all its processes together:
+
+| | Memory |
+|---|---|
+| In use, scrolling through the library | about 160 MB |
+| Open, but nobody touches it | about 100 MB, close to 0% CPU |
+
+Behind a game all animations stop and Vapor gives memory back. Once you close it, nothing keeps running. Pictures are kept as small copies, and pages you have seen show their last state at once while Vapor looks for news.
+
+## Removed something by accident?
+
+- **Remove from library** only hides a game. Its files stay, and **Settings > Removed games** brings it back with its play time.
+- **Uninstall** really deletes the game folder. Vapor offers it only for games it installed itself.
+- Red buttons have to be held for a moment, so a slip does nothing.
 
 ## Is my data safe?
 
@@ -94,7 +113,7 @@ Rust with [Tauri](https://tauri.app) at the back, plain HTML, CSS and JavaScript
 
 ## State
 
-Vapor is young. So far it has run on one PC, with Steam games and an Epic account. Not yet tried for real:
+Vapor is in beta. So far it has run on one PC, with Steam games and an Epic account. Not yet tried for real:
 
 - installing a Steam game from Vapor, and moving or packing away large games
 - a full game download from Epic or GOG, and signing in to GOG
@@ -103,8 +122,10 @@ Vapor is young. So far it has run on one PC, with Steam games and an Epic accoun
 
 If you try one of these, please tell us in an issue how it went.
 
-## License
+## License and liability
 
 Copyright (C) 2026 bimonator. [GPL-3.0](LICENSE): use it, change it, share it, and keep it open when you share it.
+
+Vapor comes without any warranty, and you use it at your own risk (sections 15 and 16 of the license). It brings no games along. Which games you add and where they come from is your own responsibility.
 
 Vapor has nothing to do with Valve, Epic Games, GOG or the other companies named here. Names and pictures of games belong to their owners. The picture above shows open source games, with sample numbers in the panels on the right.

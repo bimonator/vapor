@@ -78,9 +78,7 @@ fn change<T>(app: &AppHandle, f: impl FnOnce(&mut Histories) -> T) -> Result<T, 
     let file = data_dir(app)?.join("history.json");
     let mut all = read(&file)?;
     let out = f(&mut all);
-    let tmp = file.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&all).map_err(err)?).map_err(err)?;
-    std::fs::rename(&tmp, &file).map_err(err)?;
+    store::save(&file, serde_json::to_vec(&all).map_err(err)?)?;
     Ok(out)
 }
 

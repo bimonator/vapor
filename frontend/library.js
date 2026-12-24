@@ -73,10 +73,11 @@ function renderLabels() {
   $('labelChips').replaceChildren(...Object.keys(names).map(key => {
     const on = g.labels.includes(key);
     return chip(names[key], on, { onclick: () => run(async () => {
-      await invoke('set_labels', { id: g.id, labels: on ? g.labels.filter(l => l !== key) : [...g.labels, key] });
-      await refresh();
+      const labels = on ? g.labels.filter(l => l !== key) : [...g.labels, key];
+      const saved = ahead(x => x.id === g.id ? { ...x, labels } : x, () => invoke('set_labels', { id: g.id, labels }));
       renderLabels();
       $('labelChips').children[Object.keys(names).indexOf(key)].focus();
+      await saved.catch(e => { renderLabels(); throw e; });
     }) });
   }));
 }
@@ -146,7 +147,8 @@ function gameMenu(e, g) {
   const openDir = mods => run(() => invoke('open_folder', { id: g.id, mods }));
   const toggle = name => {
     const ids = games.filter(x => x.categories.includes(name) !== (x.id === g.id)).map(x => x.id);
-    run(() => saveCategory(name, name, ids));
+    const flip = x => ({ ...x, categories: x.categories.includes(name) ? x.categories.filter(c => c !== name) : [...x.categories, name] });
+    run(() => ahead(x => x.id === g.id ? flip(x) : x, () => saveCategory(name, name, ids)));
   };
   const menu = $('gameMenu');
   const from = e.currentTarget;
@@ -171,7 +173,8 @@ function gameMenu(e, g) {
     item(t`Neue Kategorie`, () => editCategory(null, g.id)),
     line(),
     item(t`Eigenschaften`, () => { if (current !== g.id) show(g.id); openProps(); }),
-    holdable(el('button', { textContent: t`Aus Bibliothek entfernen`, title: t`Kommt nicht wieder. Die Dateien bleiben auf der Platte` }), () => { menu.hidePopover(); removeGame(g.id); }));
+    line(),
+    holdable(el('button', { textContent: t`Aus Bibliothek entfernen`, title: t`Die Dateien bleiben auf der Platte. Zurückholen geht in den Einstellungen` }), () => { menu.hidePopover(); removeGame(g.id); }));
   // The three dots open below themselves (styles.css), a right click at the pointer.
   const free = e.type === 'contextmenu' && e.clientX;
   menu.classList.toggle('free', !!free);

@@ -34,7 +34,7 @@ async function showAccounts() {
   $('accounts').replaceChildren(...list.map(({ shop, name, expired }) => {
     const count = games.filter(g => g.source === shop && !g.hidden).length;
     const note = name === null ? t`Nicht angemeldet` : expired ? t`Anmeldung abgelaufen` : [name, count === 1 ? t`1 Spiel` : t`${count} Spiele`].filter(Boolean).join(' · ');
-    const signIn = el('button', { textContent: t`Anmelden`, onclick: () => run(() => invoke('sign_in', { shop })) });
+    const signIn = el('button', { textContent: t`Anmelden`, onclick: () => run(() => invoke('sign_in', { shop }), t`Öffne die Anmeldung …`) });
     const signOut = el('button', { textContent: t`Abmelden`, title: t`Nicht installierte Spiele verschwinden aus der Bibliothek` });
     if (name !== null) holdable(signOut, () => run(async () => {
       await invoke('sign_out', { shop });
@@ -59,11 +59,8 @@ listen('account', ({ payload: { shop, error } }) => run(async () => {
 const loadSettings = () => run(async () => {
   $('bugErrorRow').hidden = !lastError;
   $('bugErrorText').textContent = tr(lastError);
-  $('version').textContent = `Vapor ${await window.__TAURI__.app.getVersion()}`;
-  await showAutostart();
-  await showAccounts();
-  await showFolder();
-  await keyState();
+  $('version').textContent = `Vapor ${await window.__TAURI__.app.getVersion()} Beta`;
+  await Promise.all([showAutostart(), showAccounts(), showFolder(), showRemoved(), keyState()]); // side by side, the key waits for the network
 });
 
 // --- light of the controller ---
@@ -100,6 +97,20 @@ holdable($('folderForget'), () => run(async () => {
   await invoke('set_game_folder', { path: '' });
   await showFolder();
 }));
+
+// --- games taken out of the library ---
+async function showRemoved() {
+  const list = await invoke('removed_games');
+  $('removed').hidden = !list.length;
+  $('removedList').replaceChildren(...list.map(([id, name]) => el('div', { className: 'switch' }, el('span', { textContent: name }),
+    el('button', { textContent: t`Zurückholen`, ariaLabel: t`${name} zurückholen`, onclick: () => run(async () => {
+      await invoke('bring_back', { id });
+      await refresh();
+      await showRemoved();
+      say(t`${name} ist wieder in der Bibliothek`);
+    }) }))));
+}
+
 /** Once, also for those who had Vapor before there was the folder. Resolves when the question is answered. */
 async function askFolder() {
   if (localStorage.getItem('folderAsked') || await invoke('game_folder')) return;

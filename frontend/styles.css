@@ -511,6 +511,11 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .row input { flex: 1; min-width: 0; }
 .row.end { justify-content: flex-end; }
+/* What deletes stands apart from what is clicked often. */
+.row.end > :is(.hold, #dropYes) { margin-right: auto; }
+.switch .row > .hold { margin-right: 16px; }
+#emuList .hold { margin-left: 16px; }
+.setting > #removedList { max-height: 304px; overflow-y: auto; }
 ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #results button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
 #achList li, #emuList li { background: var(--bg); padding: 8px; }

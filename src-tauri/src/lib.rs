@@ -189,6 +189,7 @@ fn update_game(app: AppHandle, id: String, name: String, path: String, args: Str
     })
 }
 
+/// Only hides it: bring_back() undoes a slip, with play time and pictures.
 #[tauri::command]
 fn remove_game(app: AppHandle, id: String) -> Result<(), String> {
     change_games(&app, |games| {
@@ -196,12 +197,21 @@ fn remove_game(app: AppHandle, id: String) -> Result<(), String> {
         if storage::busy(&id) || !game.archive.is_empty() {
             return Err("Das Spiel ist eingepackt oder wird gerade bearbeitet. Bitte erst entpacken.".into());
         }
-        if game.source != "manual" {
-            game.hidden = true;
-            return Ok(());
-        }
-        store::remove_art(game);
-        games.retain(|g| g.id != id);
+        game.hidden = true;
+        Ok(())
+    })
+}
+
+/// (id, name) of the games the user took out of the library.
+#[tauri::command]
+fn removed_games(app: AppHandle) -> Result<Vec<(String, String)>, String> {
+    Ok(store::games(&app)?.into_iter().filter(|g| g.hidden).map(|g| (g.id, g.name)).collect())
+}
+
+#[tauri::command]
+fn bring_back(app: AppHandle, id: String) -> Result<(), String> {
+    change_games(&app, |games| {
+        find(games, &id)?.hidden = false;
         Ok(())
     })
 }
@@ -331,6 +341,16 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol("thumb", move |ctx, request, answer| {
             thumbs::ask(&pictures, ctx.app_handle(), ctx.webview_label(), &request, answer);
         })
+        // Closing in the middle of moving a game or loading one is asked about by the page (app.js).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+                && (storage::any_busy() || loader::any_loading())
+            {
+                api.prevent_close();
+                let _ = window.app_handle().emit_to("main", "closing", ());
+            }
+        })
         .setup(|app| {
             // Created hidden (tauri.conf.json), so a minimized start does not flash.
             let window = app.get_window("main").ok_or("Kein Fenster")?;
@@ -350,6 +370,8 @@ pub fn run() {
             add_game,
             update_game,
             remove_game,
+            removed_games,
+            bring_back,
             launch_game,
             install_game,
             web::thrifty,

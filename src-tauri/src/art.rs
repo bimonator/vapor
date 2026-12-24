@@ -72,7 +72,7 @@ pub fn client() -> Result<Client, String> {
     }
     let client = Client::builder()
         .https_only(true) // redirects included
-        .user_agent("vapor-launcher/0.1")
+        .user_agent(concat!("vapor-launcher/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(15))
         .build()
         .map_err(err)?;

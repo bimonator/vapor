@@ -65,4 +65,5 @@ Front, `frontend/`: the file names mostly say it. Otherwise `stage.js` is the fa
 - VIIPER has to listen on `::1`. On 127.0.0.1 plugging in often fails.
 - `gogdl` never ends when GOG refuses the sign-in, so `accounts::check_gog` asks first. It is called with `update` and not `download`, because `download` makes a folder of its own.
 - Refresh tokens of the shops work once, so only one renewal may run at a time (`TOKENS`).
+- `confirm()` is a promise here, the dialog plugin replaces it. Without `await` every question counts as a yes.
 - Moving a game leaves a junction in the old place. `*.gl-old` next to a game is the original of a move that was cut short, do not delete it unseen.

@@ -2,7 +2,9 @@
 
 # Vapor
 
-Ein Spiele-Launcher für Windows, der Steam, Epic, GOG, Emulatoren und eigene `.exe`-Spiele in einer Bibliothek zeigt. Kostenlos, Open Source, ohne Vapor-Konto und ohne Tracking.
+Ein leichter Spiele-Launcher für Windows. Steam, Epic, GOG, Emulatoren und eigene `.exe`-Spiele stehen in einer Bibliothek, du suchst also nicht mehr in fünf Launchern. Kostenlos, Open Source, ohne Vapor-Konto und ohne Tracking.
+
+> **Das ist eine Beta (0.5.4).** Es ist die erste Version für den Alltag, mit Fehlern musst du aber noch rechnen. Geht etwas schief, [sag bitte Bescheid](https://github.com/bimonator/vapor/issues).
 
 **[Vapor herunterladen](https://github.com/bimonator/vapor/releases/latest)** · [English](README.md)
 
@@ -33,7 +35,24 @@ Steam selbst muss installiert sein. Vapor findet deine Spiele, startet sie und g
 
 ### Vapor aktualisieren oder entfernen
 
-Für eine neue Version schließt du Vapor, lädst das neue Zip und ersetzt den alten Ordner. Deine Bibliothek bleibt, sie liegt woanders. Zum Entfernen schaltest du in den Einstellungen **Mit Windows starten** aus und löschst dann den Vapor-Ordner und `%APPDATA%\com.gamelauncher.app`. Installierte Spiele bleiben auf dem PC.
+Für eine neue Version schließt du Vapor, lädst das neue Zip und ersetzt den alten Ordner. Deine Bibliothek bleibt, sie liegt woanders. Zum Entfernen schaltest du in den Einstellungen **Mit Windows starten** aus und löschst dann den Vapor-Ordner und die beiden Ordner `com.gamelauncher.app` in `%APPDATA%` und `%LOCALAPPDATA%`. Installierte Spiele bleiben auf dem PC.
+
+## Schont deinen PC
+
+Vapor braucht wenig, damit deine Spiele den Rest bekommen. Gemessen mit 141 Spielen auf einem Windows-11-PC, alle Prozesse zusammen:
+
+| | Arbeitsspeicher |
+|---|---|
+| In Benutzung, beim Scrollen durch die Bibliothek | etwa 160 MB |
+| Offen, aber gerade nicht benutzt | etwa 100 MB, fast 0 % CPU |
+
+Hinter einem Spiel stehen alle Animationen still, und Vapor gibt Speicher zurück. Schließt du es, läuft nichts weiter. Bilder liegen als kleine Kopien bereit, und Seiten, die du schon offen hattest, zeigen sofort den letzten Stand, während Vapor nach Neuem schaut.
+
+## Aus Versehen etwas entfernt?
+
+- **Aus Bibliothek entfernen** blendet ein Spiel nur aus. Die Dateien bleiben, und unter **Einstellungen > Entfernte Spiele** holst du es samt Spielzeit zurück.
+- **Deinstallieren** löscht den Spielordner wirklich. Das gibt es nur bei Spielen, die Vapor selbst installiert hat.
+- Rote Knöpfe musst du kurz gedrückt halten. Ein Fehlklick macht also nichts.
 
 ## Sind meine Daten sicher?
 
@@ -50,6 +69,10 @@ Vapor darf jeder nutzen, lesen und verändern. Du hast einen Fehler gefunden, ei
 
 Was noch niemand echt getestet hat, steht unter [State](README.md#state). Wie man Vapor selbst baut, steht in der [englischen README](README.md#build-it-yourself), und wo was im Code liegt, in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Lizenz
+## Lizenz und Haftung
 
-Copyright (C) 2026 bimonator. [GPL-3.0](LICENSE): nutzen, ändern und weitergeben erlaubt, solange es beim Weitergeben offen bleibt. Vapor gehört nicht zu Valve, Epic Games, GOG oder den anderen genannten Firmen. Namen und Bilder der Spiele gehören ihren Eigentümern.
+Copyright (C) 2026 bimonator. [GPL-3.0](LICENSE): nutzen, ändern und weitergeben erlaubt, solange es beim Weitergeben offen bleibt.
+
+Vapor kommt ohne Garantie, du nutzt es auf eigene Gefahr (Abschnitte 15 und 16 der Lizenz). Spiele bringt es nicht mit. Welche du hinzufügst und woher sie stammen, liegt in deiner Verantwortung.
+
+Vapor gehört nicht zu Valve, Epic Games, GOG oder den anderen genannten Firmen. Namen und Bilder der Spiele gehören ihren Eigentümern.

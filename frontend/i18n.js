@@ -6,7 +6,8 @@ document.documentElement.lang = LANG;
 
 // {} stands for a value. Texts missing here are the same in both languages.
 const EN = {
-  // title bar, sidebar, library 'Menü': 'Menu', 'Zurück': 'Back', 'Vor': 'Forward',
+  // title bar, sidebar, library
+  'Menü': 'Menu', 'Zurück': 'Back', 'Vor': 'Forward',
   'GOG lehnt die Anmeldung ab oder ist nicht erreichbar. Bitte in den Einstellungen neu anmelden': 'GOG refuses the sign-in or cannot be reached. Please sign in again in the settings', 'Das Spiel gehört nicht zu diesem GOG-Konto': 'This game does not belong to this GOG account',
   'Bereite {} vor …': 'Preparing {} …', 'Bereitet vor': 'Preparing', 'Abbrechen und löschen': 'Cancel and delete', 'Anhalten': 'Pause', 'geht später weiter': 'continues later', 'Weiter laden': 'Continue', 'Anderer Ordner': 'Other folder', 'lädt dort': 'loads there',
   '{} ist bereit': '{} is ready', '{}: {}': '{}: {}', '{}: {} %, {} MB/s, noch {}': '{}: {}%, {} MB/s, {} left', 'Update anhalten': 'Pause update', 'Nach Update suchen': 'Check for update', 'Deinstallieren': 'Uninstall', '{} deinstallieren?': 'Uninstall {}?',
@@ -27,6 +28,9 @@ const EN = {
   'Epic will noch etwas bestätigt haben. Bitte einmal auf epicgames.com anmelden': 'Epic wants you to confirm something first. Please sign in once on epicgames.com',
   'Unerwartete Antwort bei der Anmeldung ({})': 'Unexpected answer while signing in ({})', 'Unerwartete Antwort von GOG': 'Unexpected answer from GOG', 'Der Shop kennt das Spiel nicht mehr': 'The shop no longer knows this game',
   'Zum Installieren fehlt der Epic Games Launcher. Es gibt ihn auf epicgames.com': 'Installing needs the Epic Games Launcher. You can get it at epicgames.com',
+  'Öffne die Anmeldung …': 'Opening the sign-in …', 'Entfernte Spiele': 'Removed games', 'Zurückholen': 'Bring back', '{} zurückholen': 'Bring back {}', '{} ist wieder in der Bibliothek': '{} is back in the library',
+  '{} ist entfernt. Zurückholen geht in den Einstellungen': '{} is removed. You can bring it back in the settings',
+  'Vapor arbeitet noch an einem Spiel. Wirklich beenden? Ein Download geht beim nächsten Mal weiter, Verschieben oder Packen beginnt von vorn.': 'Vapor is still working on a game. Really quit? A download continues next time, moving or packing starts over.',
   'Bereiche': 'Sections', 'Bibliothek': 'Library', 'Spieleordner': 'Game folder',
   'Hast du einen Ordner für Spiele ohne Launcher?': 'Do you have a folder for games without a launcher?', 'Vapor behält ihn im Blick. Was du dort hineinlegst, steht kurz darauf mit Cover und Infos in deiner Bibliothek. In den Einstellungen kannst du ihn jederzeit ändern.': 'Vapor keeps an eye on it. Whatever you put there shows up in your library with cover and details shortly after. You can change it in the settings at any time.',
   'Hab ich nicht': 'I have none', 'Ordner auswählen': 'Choose folder', 'Noch kein Ordner ausgewählt': 'No folder chosen yet', 'Ordner mit deinen Spielen wählen': 'Choose the folder with your games', 'Bitte einen Ordner wählen, in dem nur Spiele liegen': 'Please choose a folder that holds nothing but games', 'Ordner fehlt: {}': 'Folder is missing: {}',
@@ -138,7 +142,7 @@ const EN = {
   'Gedrückt halten': 'Keep holding',
   'In den letzten 14 Tagen gespielt': 'Played in the last 14 days',
   '{} installieren auf': 'Install {} on',
-  'Kommt nicht wieder. Die Dateien bleiben auf der Platte': 'It does not come back. The files stay on the drive',
+  'Die Dateien bleiben auf der Platte. Zurückholen geht in den Einstellungen': 'The files stay on the drive. You can bring it back in the settings',
   'Erschienen': 'Released',
   'Vor 1 Jahr erschienen': 'Released 1 year ago',
   'Vor {} Jahren erschienen': 'Released {} years ago',

@@ -67,6 +67,7 @@ function fetchExtra(kind, id) {
     const answer = invoke(kind, { id, lang: LANG, country: FEED_COUNTRY });
     known.set(id, answer);
     answer.catch(() => known.delete(id)); // asked again next time
+    setTimeout(() => known.get(id) === answer && known.delete(id), 15 * 60000); // Vapor can stay open for days
     if (known.size > 30) known.delete(known.keys().next().value);
   }
   return known.get(id);
@@ -88,23 +89,20 @@ async function loadExtras() {
   const id = current;
   const note = text => el('p', { className: 'muted', textContent: text });
   $('featured').replaceChildren();
-  $('news').replaceChildren(...skeleton('news-line', 4));
-  $('achPanel').replaceChildren(...skeleton('panel-block'));
   $('achStat').hidden = $('updateStat').hidden = true;
   renderRelease(currentGame().released);
   if (!currentGame().released) invoke('released', { id }).then(at => id === current && renderRelease(at), () => {}); // offline: next time
   $('market').replaceChildren();
   lookForPads().catch(() => {});
-  invoke('market', { id, lang: LANG, country: FEED_COUNTRY }).then(m => id === current && renderMarket(m), () => {}); // no numbers, no panel
+  const still = () => id === current;
+  paintTwice(`market ${id} ${LANG}`, invoke('market', { id, lang: LANG, country: FEED_COUNTRY }), still, renderMarket); // no numbers, no panel
   loadStorage();
   // Games that are not installed arrive with a cover only.
   if (currentGame().missing) invoke('complete_art', { id }).then(refresh).catch(() => {});
-  fetchExtra('news', id).then(
-    list => id === current && renderNews(list),
-    () => id === current && $('news').replaceChildren(note(t`Neuigkeiten konnten nicht geladen werden.`)));
-  fetchExtra('achievements', id).then(
-    data => id === current && renderAchievements(data),
-    () => id === current && $('achPanel').replaceChildren(note(t`Errungenschaften konnten nicht geladen werden.`)));
+  if (!paintTwice(`news ${id} ${LANG}`, fetchExtra('news', id), still, renderNews,
+    () => $('news').replaceChildren(note(t`Neuigkeiten konnten nicht geladen werden.`)))) $('news').replaceChildren(...skeleton('news-line', 4));
+  if (!paintTwice(`achievements ${id} ${LANG}`, fetchExtra('achievements', id), still, renderAchievements,
+    () => $('achPanel').replaceChildren(note(t`Errungenschaften konnten nicht geladen werden.`)))) $('achPanel').replaceChildren(...skeleton('panel-block'));
 }
 
 /** When the game came out, and how long ago that was. */
@@ -267,15 +265,16 @@ const play = (id, button) => run(async () => {
   button.disabled = true;
   button.classList.add('starting');
   setTimeout(() => { button.disabled = false; button.classList.remove('starting'); }, 2400);
+  say(t`${games.find(g => g.id === id)?.name} wird gestartet …`);
   const pad = await invoke('launch_game', { id });
   await refresh();
   say(pad ? t`Spiel startet, aber ohne Xbox-Übersetzung: ${tr(pad)}` : t`${games.find(g => g.id === id)?.name} wird gestartet …`);
 });
 $('playBtn').onclick = () => currentGame().missing ? install(currentGame(), $('playBtn')) : currentGame().archive ? storageJob('restore') : play(current, $('playBtn'));
-$('favBtn').onclick = () => run(async () => {
-  const favorite = !currentGame().favorite;
-  await save({ favorite });
-  if (favorite) $('favBtn').animate([{ scale: 1 }, { scale: .8 }, { scale: 1.16 }, { scale: 1 }], { duration: 320, easing: 'ease-out' });
+$('favBtn').onclick = () => run(() => {
+  const { id, favorite: was } = currentGame();
+  if (!was) $('favBtn').animate([{ scale: 1 }, { scale: .8 }, { scale: 1.16 }, { scale: 1 }], { duration: 320, easing: 'ease-out' });
+  return ahead(g => g.id === id ? { ...g, favorite: !was } : g, () => save({ favorite: !was }));
 });
 $('storeBtn').onclick = () => openLink(LINKS[0][1](currentGame().steam_id));
 $('playMore').onclick = () => openProps();
@@ -406,9 +405,10 @@ $('propsForm').onsubmit = e => {
 };
 $('searchForm').onsubmit = e => { e.preventDefault(); search(); };
 const removeGame = id => run(async () => {
-  await invoke('remove_game', { id });
+  const { name } = games.find(g => g.id === id);
   $('props').close();
-  await refresh();
+  await ahead(g => g.id === id ? null : g, () => invoke('remove_game', { id }));
+  say(t`${name} ist entfernt. Zurückholen geht in den Einstellungen`);
 });
 holdable($('removeBtn'), () => removeGame(current));
 $('propsClose').onclick = () => $('props').close();
