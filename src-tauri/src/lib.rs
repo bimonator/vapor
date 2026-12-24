@@ -220,6 +220,7 @@ fn bring_back(app: AppHandle, id: String) -> Result<(), String> {
 /// Returns why the controller is not translated, if it should be: the game starts anyway.
 #[tauri::command(async)]
 fn launch_game(app: AppHandle, id: String) -> Result<Option<String>, String> {
+    storage::make_way(Some(&id));
     let game = store::game(&app, &id)?;
     if storage::busy(&id) || storage::frozen(&game) {
         return Err("Das Spiel ist eingepackt oder wird gerade bearbeitet. Bitte erst entpacken.".into());
@@ -425,6 +426,8 @@ pub fn run() {
             storage::set_dir,
             storage::storage_info,
             storage::storage_run,
+            storage::storage_auto,
+            storage::storage_stop,
             emulators::emulator_presets,
             emulators::emulators,
             emulators::save_emulator,

@@ -59,6 +59,7 @@ listen('account', ({ payload: { shop, error } }) => run(async () => {
 const loadSettings = () => run(async () => {
   $('bugErrorRow').hidden = !lastError;
   $('bugErrorText').textContent = tr(lastError);
+  showSaved();
   $('version').textContent = `Vapor ${await window.__TAURI__.app.getVersion()} Beta`;
   await Promise.all([showAutostart(), showAccounts(), showFolder(), showRemoved(), keyState()]); // side by side, the key waits for the network
 });

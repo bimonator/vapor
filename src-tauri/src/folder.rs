@@ -120,6 +120,24 @@ fn fresh(own: &Own, games: &[Game], settled: impl Fn(&Path) -> bool) -> Vec<Game
         .collect()
 }
 
+/// Games added by hand only know their .exe. If it lies in this folder, the game's own folder is clear and nobody has to name it.
+fn adopt(own: &Own, games: &mut [Game]) -> bool {
+    let mut changed = false;
+    for dir in folders(Path::new(&own.path)) {
+        let text = dir.to_string_lossy().into_owned();
+        let mut inside = games.iter_mut().filter(|g| within(&g.path, &text) || within(&g.dir, &text));
+        // Two games in one folder: that is a collection, not the folder of either.
+        if let (Some(game), None) = (inside.next(), inside.next())
+            && game.source == "manual"
+            && game.dir.is_empty()
+        {
+            game.dir = text;
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// A game deleted in the Explorer keeps its playtime, but it is not there any more.
 fn mark_gone(own: &Own, games: &mut [Game]) -> bool {
     let mut changed = false;
@@ -147,11 +165,13 @@ pub async fn scan_folder(app: AppHandle) -> Result<usize, String> {
         ages.min().is_none_or(|age| age > SETTLED)
     };
     let games = store::games(&app)?;
-    if fresh(&own, &games, settled).is_empty() && !mark_gone(&own, &mut games.clone()) {
+    let mut copy = games.clone();
+    if fresh(&own, &games, settled).is_empty() && !adopt(&own, &mut copy) && !mark_gone(&own, &mut copy) {
         return Ok(0);
     }
     // Again under the lock: two looks at once must not add a game twice.
     let added = change_games(&app, |games| {
+        adopt(&own, games);
         mark_gone(&own, games);
         let new = fresh(&own, games, settled);
         let dirs: Vec<String> = new.iter().map(|g| key(&g.dir)).collect();
@@ -231,6 +251,10 @@ mod tests {
         fs::remove_dir_all(root.join("One")).unwrap();
         assert!(mark_gone(&own, &mut games));
         assert_eq!(games.iter().map(|g| g.missing).collect::<Vec<_>>(), [false, true, false]);
+        let loose = |name: &str| Game { source: "manual".into(), path: at(name), ..Game::default() };
+        let mut loose = [loose(r"Two\Two\Binaries\Two.exe"), loose(r"Removed\r.exe"), loose(r"Removed\s.exe"), loose("t.exe")];
+        assert!(adopt(&own, &mut loose) && !adopt(&own, &mut loose));
+        assert_eq!(loose.iter().map(|g| g.dir.clone()).collect::<Vec<_>>(), [at("Two"), String::new(), String::new(), String::new()]);
         own.path = at("One");
         assert!(!within(&at("One2"), &own.path) && within(&at(r"One\x"), &own.path));
         fs::remove_dir_all(&root).unwrap();

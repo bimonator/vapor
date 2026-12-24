@@ -4,7 +4,7 @@
 
 A lightweight game launcher for Windows. Steam, Epic, GOG, emulators and your own `.exe` games stand in one library, so you no longer search through five launchers. Free, open source, no Vapor account, no tracking.
 
-> **This is a beta (0.5.4).** It is the first version meant for everyday use, but errors are still likely. If something goes wrong, please [tell us](https://github.com/bimonator/vapor/issues).
+> **This is a beta (0.5.5).** It is the first version meant for everyday use, but errors are still likely. If something goes wrong, please [tell us](https://github.com/bimonator/vapor/issues).
 
 **[Download Vapor](https://github.com/bimonator/vapor/releases/latest)** · [Anleitung auf Deutsch](README.de.md)
 
@@ -69,7 +69,7 @@ Vapor asks other servers directly: Steam, Epic, GOG, CheapShark, GamerPower, Ste
 - **Epic and GOG without their launchers.** Sign in on the shop's own page, then install, update, start and uninstall from Vapor. Downloads can be paused and continued.
 - **Steam.** Shows owned games that are not installed, starts installs through Steam, shows achievements and play time.
 - **Game page.** Patch notes, achievements, player count and price history, links to guides and wikis.
-- **Disk space.** Compress a game with Windows' own compression, move it to another drive, or pack it away until you play it again.
+- **Disk space.** Compress a game with Windows' own compression, by hand or automatically, move it to another drive, or pack it away until you play it again.
 - **Controllers.** Shows the right button symbols, sets light and triggers of a DualSense, and can show a PlayStation controller to a game as an Xbox one.
 - **News and deals.** Free games, offers from shops and authorised resellers, articles from game magazines.
 - **Emulators.** Set up an emulator and a folder once, the games then stand next to all others with their covers.

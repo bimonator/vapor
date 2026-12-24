@@ -49,6 +49,23 @@ const ACTS = {
   },
 };
 
+/** The mark in the title bar looks left, looks right and spins once: the eyes leave the round body on one side and come back on the other. */
+function greet() {
+  const [mark, eyes] = [document.querySelector('.mark-ghost'), document.querySelector('.mark-eyes')];
+  if (reducedMotion.matches || eyes.getAnimations().length) return;
+  const time = { duration: 1500, easing: 'linear' };
+  eyes.animate([
+    { translate: '0', easing: 'ease-in-out' }, { translate: '-9px', offset: .12 }, { translate: '-9px', offset: .28, easing: 'ease-in-out' },
+    { translate: '9px', offset: .42 }, { translate: '9px', offset: .56, easing: 'ease-in' },
+    { translate: '58px', offset: .7, easing: 'step-end' }, { translate: '-58px', offset: .701, easing: 'cubic-bezier(.2, .8, .3, 1)' }, { translate: '0' },
+  ], time);
+  mark.animate([
+    { scale: '1' }, { scale: '1', offset: .54, easing: 'ease-in-out' }, { scale: '1.1 .88', offset: .62, easing: 'ease-out' },
+    { scale: '.94 1.1', translate: '0 -3px', offset: .74, easing: 'ease-in-out' }, { scale: '1.05 .95', offset: .88, easing: 'ease-out' }, { scale: '1' },
+  ], time);
+}
+$('menuBtn').addEventListener('pointerenter', greet);
+
 /** Lets a ghost do something now and then, and puff itself up when the pointer comes by. */
 function enliven(node, home) {
   let busy = null;

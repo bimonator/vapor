@@ -87,7 +87,7 @@ function preload(g) {
 
 async function loadExtras() {
   const id = current;
-  const note = text => el('p', { className: 'muted', textContent: text });
+  const note = (title, text) => [el('h3', { textContent: title }), el('div', { className: 'panel muted', textContent: text })];
   $('featured').replaceChildren();
   $('achStat').hidden = $('updateStat').hidden = true;
   renderRelease(currentGame().released);
@@ -100,9 +100,9 @@ async function loadExtras() {
   // Games that are not installed arrive with a cover only.
   if (currentGame().missing) invoke('complete_art', { id }).then(refresh).catch(() => {});
   if (!paintTwice(`news ${id} ${LANG}`, fetchExtra('news', id), still, renderNews,
-    () => $('news').replaceChildren(note(t`Neuigkeiten konnten nicht geladen werden.`)))) $('news').replaceChildren(...skeleton('news-line', 4));
+    () => $('news').replaceChildren(...note(t`Neuigkeiten und Updates`, t`Neuigkeiten konnten nicht geladen werden.`)))) $('news').replaceChildren(...skeleton('news-line', 4));
   if (!paintTwice(`achievements ${id} ${LANG}`, fetchExtra('achievements', id), still, renderAchievements,
-    () => $('achPanel').replaceChildren(note(t`Errungenschaften konnten nicht geladen werden.`)))) $('achPanel').replaceChildren(...skeleton('panel-block'));
+    () => $('achPanel').replaceChildren(...note(t`Errungenschaften`, t`Errungenschaften konnten nicht geladen werden.`)))) $('achPanel').replaceChildren(...skeleton('panel-block'));
 }
 
 /** When the game came out, and how long ago that was. */
@@ -144,11 +144,48 @@ function renderNews(list) {
   if (patch) $('lastUpdate').textContent = day(patch.date, 'short');
   const [first, ...rest] = list;
   $('featured').replaceChildren(...(first ? [el('div', { className: 'featured' },
-    el('h4', { textContent: t`Neueste Meldung` }), withClip(newsItem(first, g.hero), g.steam_id, '.thumb'))] : []));
+    el('h3', { textContent: t`Neueste Meldung` }), withClip(newsItem(first, g.hero), g.steam_id, '.thumb'))] : []));
   $('news').replaceChildren(...(list.length
     ? rest.flatMap(n => [el('h3', { textContent: day(n.date) }), newsItem(n, g.hero)])
-    : [el('p', { className: 'muted', textContent: t`Keine Neuigkeiten zu diesem Spiel gefunden.` })]));
+    : [el('h3', { textContent: t`Neuigkeiten und Updates` }), el('div', { className: 'panel muted', textContent: t`Keine Neuigkeiten zu diesem Spiel gefunden.` })]));
 }
+
+// --- both columns on the same lines ---
+
+/** Heights of the boxes on the left and on the right, in: out how much each has to grow so that rows begin and end together.
+    A row takes as many boxes of the shorter side as fit best next to the taller one. */
+function rows(left, right) {
+  const sides = [left, right].map(list => ({ list, more: list.map(() => 0), next: 0, from: 0, sum: 0 }));
+  const take = side => { side.sum += side.list[side.next++]; };
+  while (sides.every(s => s.next < s.list.length)) {
+    for (const side of sides) { side.from = side.next; side.sum = 0; take(side); }
+    for (;;) {
+      const [low, high] = [...sides].sort((a, b) => a.sum - b.sum);
+      const gap = high.sum - low.sum;
+      const ended = low.next === low.list.length;
+      if (!ended && Math.abs(gap - low.list[low.next]) < gap) { take(low); continue; }
+      // Nothing comes below the last box, so it does not have to reach down next to a very long one.
+      if (ended && gap > 120) break;
+      const count = low.next - low.from;
+      for (let i = 0; i < count; i++) low.more[low.from + i] = gap / count;
+      break;
+    }
+  }
+  return sides.map(s => s.more);
+}
+
+const oneColumn = matchMedia('(max-width: 1100px)'); // as in styles.css
+function alignColumns() {
+  if (!current) return;
+  const HEAD = 52; // heading above every box with its margins
+  const sides = [...document.querySelectorAll('.columns > div')].map(side => [...side.querySelectorAll('.news, .panel')].filter(box => box.offsetHeight)); // the hidden ones out
+  const grown = box => parseFloat(box.style.getPropertyValue('--more')) || 0;
+  const more = oneColumn.matches ? sides.map(side => side.map(() => 0)) : rows(...sides.map(side => side.map(box => box.getBoundingClientRect().height - grown(box) + HEAD)));
+  sides.forEach((side, s) => side.forEach((box, i) => { if (Math.abs(grown(box) - more[s][i]) > .1) box.style.setProperty('--more', `${more[s][i]}px`); }));
+}
+let aligning = 0;
+const columnsWatch = new ResizeObserver(() => { cancelAnimationFrame(aligning); aligning = requestAnimationFrame(alignColumns); });
+for (const part of document.querySelectorAll('.columns > div > :not(h3, #world)')) columnsWatch.observe(part);
 
 const secret = a => a.hidden && a.unlocked == null;
 const badge = (a, locked) => el('img', {

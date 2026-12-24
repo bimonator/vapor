@@ -44,24 +44,27 @@ strong, b { font-weight: 500; }
 /* Buttons share one gesture: the icon leaves its place and comes back. What it does there is its own (--gx, --gy, --gr, --gs). */
 @keyframes gesture { 45% { translate: var(--gx, 0) var(--gy, 0); rotate: var(--gr, 0deg); scale: var(--gs, 1); } }
 @keyframes turn { to { rotate: 360deg; } }
-:is(button, summary):is(:hover, :focus-visible):not(:disabled) > :is(svg, .icon), .select:hover svg, .search:focus-within svg { animation: gesture .45s var(--ease); }
-#backBtn, #fanPrev { --gx: -4px; } #fwdBtn, #fanNext { --gx: 4px; }
-.select, #filterBtn, .play.more { --gy: 4px; }
+:is(button, summary):is(:hover, :focus-visible):not(:disabled) > :is(svg, .icon), .select:hover svg, .search:focus-within svg { animation: gesture .55s var(--ease); }
+#backBtn, #fanPrev { --gx: -3px; } #fwdBtn, #fanNext { --gx: 3px; }
+.select, #filterBtn, .play.more { --gy: 3px; }
 .group:not(.closed) { --gy: 2px; } .group.closed { --gx: 2px; }
-.home, .win.close, #filterClear, #gearBtn { --gr: 90deg; }
-.search { --gr: -20deg; --gs: 1.2; }
-.row-game { --gy: -4px; }
-#favBtn { --gs: 1.35; } #storeBtn { --gy: -4px; }
-.dots, #dotsBtn { --gs: 1.35 1; }
-#minBtn { --gy: 5px; } #maxBtn { --gs: 1.25; }
-.play { --gx: 6px; } .install { --gy: 4px; }
-:is(#feedRefresh, #addBtn, #catNew):is(:hover, :focus-visible) > svg { animation: turn .6s var(--ease); }
+.home { --gs: 1.12; } #filterClear, #gearBtn { --gr: 45deg; }
+.search { --gr: -12deg; --gs: 1.1; }
+.row-game { --gy: -2px; }
+#favBtn { --gs: 1.2; } #storeBtn { --gy: -3px; }
+.dots, #dotsBtn { --gs: 1.2 1; }
+.play { --gx: 4px; } .install { --gy: 3px; }
+#feedRefresh:is(:hover, :focus-visible) > svg { animation: turn .8s var(--ease); }
+/* the plus leans over by a quarter and stays there, the buttons of the window keep still */
+:is(#addBtn, #catNew, .win) > svg { animation: none !important; }
+:is(#addBtn, #catNew) > svg { transition: rotate .6s var(--ease); }
+:is(#addBtn, #catNew):is(:hover, :focus-visible) > svg { rotate: 90deg; }
 /* update: the arrow curls up, spins and stabs back into the ground, app.js */
 #updateBtn svg { overflow: visible; }
-/* buttons that only have words fill up from the left */
+/* buttons that only have words light up where they are: quick in, a little slower out */
 .popup > button:not(.hold), .menu-cats button, .links button, .chip, .tab, .stage-text .ghost, .segments button, :is(dialog, .form) button:not(.choice, .theme, .primary, .hold), :is(.panel, .news, .choice-row) button {
-  background-image: linear-gradient(var(--hover), var(--hover)); background-repeat: no-repeat; background-size: 0 100%; transition: background-size .32s var(--ease), background-color .15s, color .15s, scale .32s var(--ease); }
-:is(.popup > button:not(.hold), .menu-cats button, .links button, .chip[aria-pressed="false"], .stage-text .ghost, :is(dialog, .form) button:not(.choice, .theme, .primary, .hold, [aria-pressed]), :is(.panel, .news, .choice-row) button):is(:hover, :focus-visible):not(:disabled) { background-size: 100% 100%; }
+  transition: background-color .28s ease-out, box-shadow .28s ease-out, color .28s ease-out, scale .32s var(--ease); }
+:is(.popup > button:not(.hold), .menu-cats button, .links button, .chip[aria-pressed="false"], .stage-text .ghost, :is(dialog, .form) button:not(.choice, .theme, .primary, .hold, [aria-pressed]), :is(.panel, .news, .choice-row) button):is(:hover, :focus-visible):not(:disabled) { background-color: var(--hover); transition-duration: .12s, .12s, .12s, .32s; }
 
 /* top bar */
 .topbar { display: flex; align-items: center; height: 56px; flex: none; padding-left: 12px; background: var(--glass); border-bottom: 1px solid var(--line); }
@@ -82,7 +85,8 @@ strong, b { font-weight: 500; }
   .cat-eyes { animation: look 2.4s var(--ease) .4s infinite; } .tail { animation: wag .5s ease-in-out infinite alternate; } }
 @keyframes look { 20%, 40% { transform: translateX(-1.5px); } 55%, 80% { transform: translateX(1.5px); } }
 @keyframes wag { from { transform: rotate(14deg); } to { transform: rotate(-16deg); } }
-.brand .mark-ghost { width: 20px; height: 20px; color: var(--soft); animation: none !important; }
+.brand .mark-ghost { width: 20px; height: 20px; overflow: visible; color: var(--soft); transition: color .28s ease-out; animation: none !important; }
+.brand:hover .mark-ghost { color: var(--text); }
 .brand .small { width: 16px; height: 16px; color: var(--muted); }
 .arrow { display: grid; place-items: center; width: 32px; height: 32px; color: var(--soft); }
 #backBtn { margin-left: 12px; }
@@ -91,6 +95,8 @@ strong, b { font-weight: 500; }
 .topbar { position: relative; isolation: isolate; white-space: nowrap; }
 @media (max-width: 1050px) { .tool span { display: none; } }
 .brand:hover, .arrow:not(:disabled):hover, .win:hover { background: var(--raised); color: var(--text); }
+.win { transition: background-color .28s ease-out, color .28s ease-out; }
+.win:active:not(:disabled) { scale: 1; }
 nav { display: flex; margin-left: 16px; height: 100%; }
 .tab { height: 100%; padding: 0 12px; font-size: 15px; color: var(--soft); }
 .tab:hover, .tab.active { color: var(--text); }
@@ -282,7 +288,7 @@ main:has(#home:not([hidden])) #backdrop {
 
 /* Acrylic for the few controls that lie on a picture. Never for cards in the grid: every one of these costs video memory. */
 :is(.stage-text, #pickTable) .ghost, .tools .square:not(.on), #deckRow .square, .turn, #daily { background-color: color-mix(in oklab, var(--deep) 46%, transparent); backdrop-filter: blur(16px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .1); }
-:is(.tools .square:not(.on), #deckRow .square, .turn, #daily):hover { background-color: color-mix(in oklab, var(--hover) 68%, transparent); }
+:is(.tools .square:not(.on), #deckRow .square, .turn, #daily, .stage-text .ghost, #pickTable .ghost):hover { background-color: color-mix(in oklab, var(--hover) 68%, transparent); }
 
 /* library */
 .grid-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
@@ -301,15 +307,15 @@ main:has(#home:not([hidden])) #backdrop {
 .loading:is(.install, .play) { transition: --p .9s var(--ease), color .3s linear; animation: drain .7s var(--ease) backwards; }
 @keyframes drain { from { --p: 100%; } }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px 16px; }
-.card { position: relative; aspect-ratio: 2 / 3; background: var(--panel); overflow: hidden; transition: transform .18s var(--ease), scale .32s var(--ease); }
+.card { position: relative; aspect-ratio: 2 / 3; background: var(--panel); overflow: hidden; transition: transform .32s var(--ease), box-shadow .32s var(--ease), scale .32s var(--ease); }
 .card::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); transition: border-color .18s var(--ease); }
-.card:hover { transform: translateY(-4px); }
+.card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgb(0 0 0 / .4); }
 .card:hover::after { border-color: var(--accent); }
 .card::after { pointer-events: none; }
 .card .dots { top: 8px; right: 8px; }
 .face-btn { display: block; width: 100%; height: 100%; }
 .face-btn:active { scale: 1 !important; }
-.card:has(.face-btn:active) { scale: .96; transition-duration: .18s, .05s; }
+.card:has(.face-btn:active) { scale: .97; transition-duration: .32s, .32s, .05s; }
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .face-btn span { display: grid; place-items: center; height: 100%; padding: 16px; font: 500 18px/24px var(--display); color: var(--soft); overflow-wrap: anywhere; }
 
@@ -364,8 +370,8 @@ main:has(#home:not([hidden])) #backdrop {
 .links { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px; border-block: 1px solid var(--line); }
 .links button { height: 36px; padding: 0 12px; color: var(--text); }
 .stat > span, .columns > div > h3 { color: color-mix(in oklab, var(--text) 82%, transparent); }
-.links button:hover { background: rgb(233 240 250 / .08); color: var(--text); }
-.columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(288px, 1fr); gap: 32px; align-items: start; max-width: 1600px; padding: 24px 32px 64px; }
+.links button:is(:hover, :focus-visible) { box-shadow: inset 0 -2px 0 var(--accent); }
+.columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(288px, 1fr); gap: 32px; align-items: start; max-width: 1600px; padding: 0 32px 64px; }
 @media (max-width: 1100px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 /* The world of the theme: whatever the right column leaves free, down in the corner of the window. It never covers anything,
    and a window without 400px for it goes without. */
@@ -375,8 +381,13 @@ main:has(#home:not([hidden])) #backdrop {
 #world { display: none; flex: 1; margin: 24px calc(min(0px, 1600px - 100cqw) - 32px) -64px 0; pointer-events: none; }
 #scene { position: sticky; bottom: 0; display: block; margin: auto 0 0 auto; image-rendering: pixelated; }
 @media (min-width: 1500px) { #world { display: flex; align-items: end; } }
-.columns > div > div:first-child > h3 { margin-top: 0; }
-.panel { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: color-mix(in oklab, var(--panel) 72%, transparent); border: 1px solid var(--line); }
+/* Boxes on the left and right begin and end on the same lines: --more is what a box has to grow for that, alignColumns() in game.js. */
+.columns > div:first-child { container-type: inline-size; }
+.columns :is(#news, #achPanel) > .skeleton:first-child { margin-top: 52px; }
+.panel { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px calc(16px + var(--more, 0px)); background: color-mix(in oklab, var(--panel) 72%, transparent); border: 1px solid var(--line); }
+.panel, .news, .setting > :is(div, form) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .04); } /* light from above */
+.job-row { display: flex; justify-content: space-between; gap: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.done-line { color: var(--good); }
 .panel small { overflow-wrap: anywhere; }
 .panel .bar { width: 100%; height: 8px; }
 .last, #achList li { display: flex; gap: 12px; align-items: center; }
@@ -388,7 +399,7 @@ main:has(#home:not([hidden])) #backdrop {
 .choice-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .choice-row button { height: 36px; background-color: var(--raised); font: 600 14px/1 var(--display); }
 .panel > button, .panel .row button, .news button { align-self: flex-start; height: 32px; padding: 0 16px; background-color: var(--raised); font: 600 14px/1 var(--display); }
-dl.panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
+dl.panel { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
 dt { color: var(--muted); }
 dd { overflow-wrap: anywhere; user-select: text; }
 
@@ -432,15 +443,15 @@ dd { overflow-wrap: anywhere; user-select: text; }
 #breaking .ghost { height: 36px; padding: 0 16px; font-size: 14px; }
 
 /* news on the game page */
-.featured h4 { font: 500 20px/24px var(--display); margin-bottom: 12px; }
-.featured .thumb { width: 44%; max-width: 320px; }
-.news { background: color-mix(in oklab, var(--panel) 72%, transparent); border: 1px solid var(--line); margin-bottom: 8px; }
-.news summary { display: flex; gap: 16px; padding: 12px; cursor: pointer; list-style: none; }
+.featured { --wide: min(320px, 44cqw); }
+.news { background: color-mix(in oklab, var(--panel) 72%, transparent); border: 1px solid var(--line); margin-bottom: 8px; transition: border-color .28s ease-out; }
+.news:hover { border-color: var(--edge); }
+.news summary { display: flex; gap: 16px; padding: 12px 12px calc(12px + var(--more, 0px)); cursor: pointer; list-style: none; }
 .news summary:hover strong { color: var(--accent); }
 .news summary > span:last-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .news strong { font-size: 16px; line-height: 24px; }
 .excerpt { color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.thumb { width: 240px; max-width: 40%; aspect-ratio: 16 / 9; height: auto; align-self: flex-start; flex: none; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--muted); }
+.thumb { width: var(--wide, min(240px, 40cqw)); height: calc(var(--wide, min(240px, 40cqw)) * .5625 + var(--more, 0px)); margin-bottom: calc(-1 * var(--more, 0px)); align-self: flex-start; flex: none; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--muted); }
 .news[open] .excerpt { display: none; }
 .full { white-space: pre-line; user-select: text; padding: 4px 16px 16px; line-height: 24px; max-width: 72ch; overflow-wrap: anywhere; }
 .news button { margin: 0 16px 16px; }

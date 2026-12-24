@@ -34,7 +34,6 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/></g></symbol>
     <symbol id="i-news" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M8 9h5M8 13h5"/></g></symbol>
     <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol>
-    <symbol id="i-ghost" viewBox="8 8 84 84"><g fill="currentColor"><circle cx="50" cy="30" r="19"/><circle cx="70.9" cy="45.2" r="19"/><circle cx="62.9" cy="69.8" r="19"/><circle cx="37.1" cy="69.8" r="19"/><circle cx="29.1" cy="45.2" r="19"/><circle cx="50" cy="52" r="25"/></g><g fill="#14161b"><ellipse cx="39" cy="50" rx="6" ry="9"/><ellipse cx="61" cy="50" rx="6" ry="9"/></g></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 6h16v14H4zM4 11h16M8 3v4M16 3v4"/></g></symbol>
     <symbol id="i-dots" viewBox="0 0 24 24"><path fill="currentColor" d="M4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" d="M5 13l4 4L19 7"/></symbol>
@@ -48,7 +47,7 @@
   <div id="glow" aria-hidden="true"><canvas width="120" height="72"></canvas><canvas width="120" height="72"></canvas></div>
 
   <header class="topbar" data-tauri-drag-region>
-    <button id="menuBtn" class="brand" popovertarget="mLauncher" aria-label="Menü"><svg class="mark-ghost"><use href="#i-ghost"/></svg><span>Vapor</span><svg class="small"><use href="#i-chevron"/></svg></button>
+    <button id="menuBtn" class="brand" popovertarget="mLauncher" aria-label="Menü"><svg class="mark-ghost" viewBox="8 8 84 84" aria-hidden="true"><clipPath id="markFace"><ellipse cx="50" cy="50" rx="39" ry="40"/></clipPath><g fill="currentColor"><circle cx="50" cy="30" r="19"/><circle cx="70.9" cy="45.2" r="19"/><circle cx="62.9" cy="69.8" r="19"/><circle cx="37.1" cy="69.8" r="19"/><circle cx="29.1" cy="45.2" r="19"/><circle cx="50" cy="52" r="25"/></g><g clip-path="url(#markFace)"><g class="mark-eyes" fill="#14161b"><ellipse cx="39" cy="50" rx="6" ry="9"/><ellipse cx="61" cy="50" rx="6" ry="9"/></g></g></svg><span>Vapor</span><svg class="small"><use href="#i-chevron"/></svg></button>
     <button id="backBtn" class="arrow" aria-label="Zurück"><svg><use href="#i-back"/></svg></button>
     <button id="fwdBtn" class="arrow" aria-label="Vor"><svg><use href="#i-fwd"/></svg></button>
     <nav class="slider" aria-label="Bereiche">
@@ -227,6 +226,13 @@
             <div class="switch"><span><b id="folderPath"></b><small>Für Spiele ohne Launcher, ein Unterordner pro Spiel</small></span><span class="row"><button id="folderForget">Vergessen</button><button id="folderBtn">Auswählen</button></span></div>
           </div>
         </div>
+        <div class="setting">
+          <h2>Speicherplatz</h2>
+          <div>
+            <label class="switch"><span>Spiele automatisch verkleinern<small>Nur wenn es sich lohnt und gerade nichts läuft. Spielen geht ganz normal weiter</small></span><input id="squeezeSwitch" type="checkbox" role="switch"><i></i></label>
+            <div class="switch" id="savedRow" hidden><span><b id="savedSum"></b><small id="savedPile"></small></span></div>
+          </div>
+        </div>
         <div class="setting" id="removed" hidden>
           <h2>Entfernte Spiele</h2>
           <div id="removedList"></div>
@@ -293,7 +299,6 @@
         <div class="columns">
           <div>
             <div id="featured"></div>
-            <h3>Neuigkeiten und Updates</h3>
             <div id="news"></div>
           </div>
           <div>

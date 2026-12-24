@@ -6,19 +6,32 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom};
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::process::CommandExt;
+use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
+use sysinfo::{DiskRefreshKind, Disks};
 use tauri::{AppHandle, Emitter};
-use windows_sys::Win32::Storage::FileSystem::{GetCompressedFileSizeW, INVALID_FILE_SIZE};
+use windows_sys::Win32::Foundation::{ERROR_COMPRESSION_NOT_BENEFICIAL, ERROR_OBJECT_NOT_EXTERNALLY_BACKED};
+use windows_sys::Win32::Storage::FileSystem::{
+    FILE_PROVIDER_COMPRESSION_XPRESS16K, FILE_READ_DATA, FILE_WRITE_ATTRIBUTES, GetCompressedFileSizeW, INVALID_FILE_SIZE, WOF_FILE_COMPRESSION_INFO_V1,
+    WOF_PROVIDER_FILE, WofSetFileDataLocation,
+};
+use windows_sys::Win32::System::IO::DeviceIoControl;
+use windows_sys::Win32::System::Ioctl::FSCTL_DELETE_EXTERNAL_BACKING;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const LEVEL: i32 = 19;
+/// Wallpaper Engine is in the Steam library and runs all day, nobody is playing then.
+const WALLPAPER: u64 = 431_960;
 
 /// Id of the game being worked on. One job at a time.
 static BUSY: Mutex<Option<String>> = Mutex::new(None);
+/// Vapor is making games smaller on its own, and whether it should stop with that.
+static AUTO: AtomicBool = AtomicBool::new(false);
+static STOP: AtomicBool = AtomicBool::new(false);
 
 struct Job;
 
@@ -41,12 +54,27 @@ impl Drop for Job {
     }
 }
 
+/// Something that starts over if Vapor is closed. What it does on its own just goes on next time.
 pub fn any_busy() -> bool {
-    BUSY.lock().is_ok_and(|b| b.is_some())
+    !AUTO.load(SeqCst) && BUSY.lock().is_ok_and(|b| b.is_some())
 }
 
 pub fn busy(id: &str) -> bool {
     BUSY.lock().is_ok_and(|b| b.as_deref() == Some(id))
+}
+
+/// The user comes first: ends the work Vapor does on its own and waits a moment until this game (None: any game) is free.
+pub fn make_way(id: Option<&str>) {
+    if !AUTO.load(SeqCst) {
+        return;
+    }
+    STOP.store(true, SeqCst);
+    for _ in 0..50 {
+        if !BUSY.lock().is_ok_and(|b| b.is_some() && (id.is_none() || b.as_deref() == id)) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 pub fn frozen(game: &Game) -> bool {
@@ -104,6 +132,11 @@ fn disk_size(file: &Path, len: u64) -> u64 {
     (u64::from(high) << 32) | u64::from(low)
 }
 
+/// Bytes really used on the disk.
+fn used(dir: &Path, items: &[Item]) -> u64 {
+    items.iter().filter(|i| !i.is_dir).map(|i| disk_size(&dir.join(&i.path), i.len)).sum()
+}
+
 /// Bytes that Windows compression would save, from up to 400 samples spread over the game.
 fn estimate(dir: &Path, items: &[Item]) -> u64 {
     const CHUNK: u64 = 16 * 1024;
@@ -156,6 +189,80 @@ fn room(path: &Path, need: u64) -> Result<(), String> {
 
 /// Called with (what, bytes done, bytes in total).
 type Tick<'a> = &'a dyn Fn(&str, u64, u64);
+
+/// Bytes a drive has read and written since Windows started, by every program.
+struct Flow {
+    disks: Disks,
+    mount: String,
+}
+
+impl Flow {
+    fn new(mount: &str) -> Flow {
+        Flow { disks: Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing().with_io_usage()), mount: mount.into() }
+    }
+
+    fn bytes(&mut self) -> (u64, u64) {
+        let Some(disk) = self.disks.list_mut().iter_mut().find(|d| d.mount_point().to_string_lossy().to_lowercase() == self.mount) else { return (0, 0) };
+        disk.refresh_specifics(DiskRefreshKind::nothing().with_io_usage());
+        let usage = disk.usage();
+        (usage.total_read_bytes, usage.total_written_bytes)
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct Progress<'a> {
+    id: &'a str,
+    name: &'a str,
+    what: &'a str,
+    done: u64,
+    all: u64,
+    /// Bytes per second on the drive of the game, reading and writing together.
+    speed: u64,
+    /// Seconds, None = too early to say.
+    left: Option<u64>,
+}
+
+/// Turns ticks into speed and time left. A new `what` starts from zero.
+struct Meter {
+    flow: Flow,
+    what: String,
+    began: Instant,
+    seen: Instant,
+    bytes: u64,
+    speed: f64,
+}
+
+impl Meter {
+    const PAUSE: Duration = Duration::from_millis(400);
+
+    fn new(mount: &str) -> Meter {
+        Meter { flow: Flow::new(mount), what: String::new(), began: Instant::now(), seen: Instant::now(), bytes: 0, speed: 0. }
+    }
+
+    /// (bytes per second, seconds left), None = the last answer is still fresh.
+    fn read(&mut self, what: &str, done: u64, all: u64) -> Option<(u64, Option<u64>)> {
+        let same = self.what == what;
+        let gone = self.seen.elapsed();
+        if same && gone < Self::PAUSE {
+            return None;
+        }
+        let (read, written) = self.flow.bytes();
+        let bytes = read + written;
+        if same {
+            let now = bytes.saturating_sub(self.bytes) as f64 / gone.as_secs_f64();
+            self.speed = if self.speed == 0. { now } else { self.speed * 0.7 + now * 0.3 };
+        } else {
+            (self.what, self.began, self.speed) = (what.into(), Instant::now(), 0.);
+        }
+        (self.seen, self.bytes) = (Instant::now(), bytes);
+        Some((self.speed as u64, time_left(self.began.elapsed(), done, all)))
+    }
+}
+
+fn time_left(gone: Duration, done: u64, all: u64) -> Option<u64> {
+    let known = done > 0 && gone >= Duration::from_secs(2);
+    known.then(|| (gone.as_secs_f64() * all.saturating_sub(done) as f64 / done as f64) as u64)
+}
 
 struct Counted<'a, R> {
     inner: R,
@@ -479,14 +586,68 @@ fn move_back(dir: &Path, real: &Path, tick: Tick) -> Result<(), String> {
     fs::remove_dir_all(&old).map_err(leftover(&old))
 }
 
-/// Windows' own compression for programs: files stay readable for every program.
-fn compact(dir: &Path, on: bool) -> Result<(), String> {
-    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-    let mut cmd = Command::new(Path::new(&root).join(r"System32\compact.exe"));
-    cmd.arg(if on { "/c" } else { "/u" }).args(["/s", "/a", "/i", "/q", "/exe:xpress16k", "*"]);
-    let status = cmd.current_dir(dir).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).status();
-    match status.map_err(err)? {
-        s if s.success() => Ok(()),
+/// Windows' own compression for programs (what compact.exe /exe does): the file stays readable for every program.
+fn squeeze(file: &Path, on: bool) -> io::Result<()> {
+    // Not for writing: read-only files can be done too, and the date stays.
+    let open = OpenOptions::new().access_mode(FILE_READ_DATA | FILE_WRITE_ATTRIBUTES).open(file)?;
+    let handle = open.as_raw_handle();
+    if on {
+        let how = WOF_FILE_COMPRESSION_INFO_V1 { Algorithm: FILE_PROVIDER_COMPRESSION_XPRESS16K, Flags: 0 };
+        // SAFETY: the handle is open, `how` outlives the call and its size is given.
+        let result = unsafe { WofSetFileDataLocation(handle, WOF_PROVIDER_FILE, (&raw const how).cast(), size_of_val(&how) as u32) };
+        // An HRESULT carries the Windows error in its lower half.
+        return match result as u32 & 0xFFFF {
+            _ if result >= 0 => Ok(()),
+            ERROR_COMPRESSION_NOT_BENEFICIAL => Ok(()),
+            code => Err(io::Error::from_raw_os_error(code as i32)),
+        };
+    }
+    let mut size = 0;
+    // SAFETY: the handle is open, this call takes and gives no data.
+    let ok = unsafe { DeviceIoControl(handle, FSCTL_DELETE_EXTERNAL_BACKING, std::ptr::null(), 0, std::ptr::null_mut(), 0, &mut size, std::ptr::null_mut()) };
+    match io::Error::last_os_error() {
+        e if ok == 0 && e.raw_os_error() != Some(ERROR_OBJECT_NOT_EXTERNALLY_BACKED as i32) => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// One file after the other, each is either done or untouched. Windows uses several cores for a file by itself.
+fn compact(dir: &Path, on: bool, stop: &AtomicBool, tick: Tick) -> Result<(), String> {
+    let mut files: Vec<(PathBuf, u64)> = scan(dir)?.into_iter().filter(|i| i.len > 0).map(|i| (dir.join(&i.path), i.len)).collect();
+    // Only what is not in the wanted state yet, so a second run after an update is short.
+    files.retain(|(file, len)| (disk_size(file, *len) < *len) != on);
+    let all = files.iter().map(|f| f.1).sum();
+    let mut flow = Flow::new(&drive(dir)?.0);
+    let at = AtomicUsize::new(0);
+    let what = if on { "Mache kleiner" } else { "Stelle volle Größe her" };
+    let failed = thread::scope(|s| {
+        let job = s.spawn(|| {
+            let mut failed = 0;
+            for (i, (file, _)) in files.iter().enumerate() {
+                if stop.load(SeqCst) {
+                    break;
+                }
+                at.store(i, SeqCst);
+                failed += usize::from(squeeze(file, on).is_err());
+            }
+            failed
+        });
+        let (mut file, mut start) = (usize::MAX, (0, 0));
+        while !job.is_finished() {
+            let now = at.load(SeqCst);
+            let bytes = flow.bytes();
+            if now != file {
+                (file, start) = (now, bytes);
+            }
+            // Windows does not say how far it is within a file. What the drive has moved since tells it well enough for one of 50 GB.
+            let inside = (bytes.0.saturating_sub(start.0)).max(bytes.1.saturating_sub(start.1)).min(files.get(now).map_or(0, |f| f.1));
+            tick(what, files.iter().take(now).map(|f| f.1).sum::<u64>() + inside, all);
+            thread::sleep(Duration::from_millis(100));
+        }
+        job.join()
+    });
+    match failed {
+        Ok(0) => Ok(()),
         _ => Err("Windows konnte nicht alle Dateien bearbeiten (fehlende Rechte oder Dateien in Benutzung).".into()),
     }
 }
@@ -556,6 +717,16 @@ pub struct Info {
     /// Estimate of what compressing would still save.
     saves: u64,
     ntfs: bool,
+    /// Compressing it (again) frees enough to be worth the time.
+    worth: bool,
+    /// Uses DirectStorage, which loads compressed files more slowly. Vapor leaves such games alone unless told to.
+    direct: bool,
+}
+
+/// `packed`: bytes it used after it was last compressed, 0 = never. Then only growth counts: some files never get smaller and would be tried forever.
+fn worth(size: u64, disk: u64, saves: u64, packed: u64) -> bool {
+    let enough = (1 << 30).max(size / 20);
+    if packed == 0 { saves > enough } else { disk > packed + enough }
 }
 
 fn info(app: &AppHandle, id: &str) -> Result<Info, String> {
@@ -580,13 +751,21 @@ fn info(app: &AppHandle, id: &str) -> Result<Info, String> {
     }
     let items = scan(&dir)?;
     let size = total(&items);
-    let disk = items.iter().filter(|i| !i.is_dir).map(|i| disk_size(&dir.join(&i.path), i.len)).sum();
+    let disk = used(&dir, &items);
     if let Some(real) = real {
         return Ok(Info { state: "moved", place: real.display().to_string(), size, disk, ..Info::default() });
     }
     let ntfs = drive(&dir)?.1.eq_ignore_ascii_case("ntfs");
     let saves = if ntfs { estimate(&dir, &items).saturating_sub(size.saturating_sub(disk)) } else { 0 };
-    Ok(Info { state: "normal", place: String::new(), size, disk, saves, ntfs })
+    let saved = size.saturating_sub(disk);
+    if saved != game.saved && !busy(id) {
+        change_games(app, |games| {
+            find(games, id)?.saved = saved;
+            Ok(())
+        })?;
+    }
+    let direct = items.iter().any(|i| i.path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("dstorage.dll")));
+    Ok(Info { state: "normal", place: String::new(), size, disk, saves, ntfs, worth: ntfs && worth(size, disk, saves, game.packed), direct })
 }
 
 /// Own games only have an .exe; the user names the folder once instead of the launcher guessing it.
@@ -623,7 +802,8 @@ pub enum Action {
     Restore,
 }
 
-fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>) -> Result<(), String> {
+/// Returns the bytes that compressing has freed, 0 for everything else.
+fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>, stop: &AtomicBool) -> Result<u64, String> {
     let _job = Job::start(id)?;
     let (game, dir) = locate(app, id)?;
     let exes = processes(&mut sysinfo::System::new());
@@ -636,14 +816,10 @@ fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>) -> Re
         return Err("Bitte erst Steam ganz beenden (Steam, Beenden).".into());
     }
 
-    let last = Mutex::new((String::new(), u64::MAX));
+    let meter = Mutex::new(Meter::new(&drive(&dir)?.0));
     let tick = |what: &str, done: u64, all: u64| {
-        let percent = done * 100 / all.max(1);
-        if let Ok(mut last) = last.lock()
-            && (last.0 != what || last.1 != percent)
-        {
-            *last = (what.into(), percent);
-            let _ = app.emit("storage-progress", format!("{}: {what} … {percent} %", game.name));
+        if let Some((speed, left)) = meter.lock().ok().and_then(|mut m| m.read(what, done, all)) {
+            let _ = app.emit("storage-progress", Progress { id, name: &game.name, what, done, all, speed, left });
         }
     };
     let save = |archive: &str, size: u64| {
@@ -658,8 +834,8 @@ fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>) -> Re
     let real = fs::read_link(&dir).ok();
     if action == Action::Restore {
         return match real {
-            Some(real) => move_back(&dir, &real, &tick),
-            None if !game.archive.is_empty() => thaw(&game, &dir, &save, &tick),
+            Some(real) => move_back(&dir, &real, &tick).map(|()| 0),
+            None if !game.archive.is_empty() => thaw(&game, &dir, &save, &tick).map(|()| 0),
             None => Err("Das Spiel liegt schon an seinem Platz.".into()),
         };
     }
@@ -675,11 +851,22 @@ fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>) -> Re
             return Err("Platz sparen geht nur auf NTFS-Platten.".into());
         }
         let on = action == Action::Compress;
+        let items = scan(&dir)?;
         if !on {
-            room(&dir, total(&scan(&dir)?))?;
+            room(&dir, total(&items))?;
         }
-        let _ = app.emit("storage-progress", format!("{}: {} …", game.name, if on { "Mache kleiner" } else { "Stelle volle Größe her" }));
-        return compact(&dir, on);
+        let before = used(&dir, &items);
+        let result = compact(&dir, on, stop, &tick);
+        let items = scan(&dir)?;
+        let (size, disk) = (total(&items), used(&dir, &items));
+        change_games(app, |games| {
+            let game = find(games, id)?;
+            game.saved = size.saturating_sub(disk);
+            game.packed = if on && !stop.load(SeqCst) { disk } else { 0 };
+            game.full = !on;
+            Ok(())
+        })?;
+        return result.map(|()| before.saturating_sub(disk));
     }
     let target = PathBuf::from(target.ok_or("Kein Zielordner gewählt")?.replace('/', r"\"));
     if !target.is_absolute() || !target.is_dir() {
@@ -689,17 +876,86 @@ fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>) -> Re
         return Err("Der Zielordner liegt im Spielordner.".into());
     }
     if action == Action::Freeze {
-        return freeze(&game, &dir, &target, &save, &tick);
+        return freeze(&game, &dir, &target, &save, &tick).map(|()| 0);
     }
     if drive(&target)?.0 == mount {
         return Err("Bitte einen Ordner auf einer anderen Platte wählen.".into());
     }
-    move_out(&dir, &target, &tick)
+    move_out(&dir, &target, &tick).map(|()| 0)
+}
+
+fn playing(app: &AppHandle) -> bool {
+    let games = store::games(app).unwrap_or_default();
+    let wanted = with_targets(games.into_iter().filter(|g| !g.missing && !g.hidden && g.source != "emulator" && g.steam_id != Some(WALLPAPER)).collect());
+    let exes = processes(&mut sysinfo::System::new());
+    wanted.iter().any(|g| exes.iter().any(|e| runs(g, e)))
+}
+
+/// Compresses every game that is worth it, one after the other, while nobody plays. Returns (bytes freed, games).
+fn squeeze_all(app: &AppHandle) -> Result<(u64, u32), String> {
+    struct Auto;
+    impl Drop for Auto {
+        fn drop(&mut self) {
+            AUTO.store(false, SeqCst);
+        }
+    }
+    if AUTO.swap(true, SeqCst) {
+        return Ok((0, 0));
+    }
+    let _auto = Auto;
+    STOP.store(playing(app), SeqCst);
+    // A game can also be started outside of Vapor.
+    let watcher = app.clone();
+    thread::spawn(move || {
+        while AUTO.load(SeqCst) && !STOP.load(SeqCst) {
+            thread::sleep(Duration::from_secs(10));
+            if playing(&watcher) && AUTO.load(SeqCst) {
+                STOP.store(true, SeqCst);
+            }
+        }
+    });
+    let (mut freed, mut count) = (0, 0);
+    for game in store::games(app)? {
+        if STOP.load(SeqCst) {
+            break;
+        }
+        if game.missing || game.hidden || game.full || game.dir.is_empty() || game.source == "emulator" || crate::loader::is_loading(&game.id) {
+            continue;
+        }
+        let updating = crate::steam::root().map(|root| crate::steam::downloads(&root)).unwrap_or_default();
+        if game.source == "steam" && updating.iter().any(|d| Some(d.0) == game.steam_id) {
+            continue;
+        }
+        // One game that cannot be read or is in use must not keep the others from their turn.
+        if info(app, &game.id).is_ok_and(|i| i.worth && !i.direct)
+            && let Ok(bytes) = work(app, &game.id, Action::Compress, None, &STOP)
+            && bytes > 0
+        {
+            freed += bytes;
+            count += 1;
+        }
+    }
+    Ok((freed, count))
 }
 
 #[tauri::command]
-pub async fn storage_run(app: AppHandle, id: String, action: Action, target: Option<String>) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || work(&app, &id, action, target)).await.map_err(err)?
+pub async fn storage_auto(app: AppHandle) -> Result<(u64, u32), String> {
+    tauri::async_runtime::spawn_blocking(move || squeeze_all(&app)).await.map_err(err)?
+}
+
+/// The user switched it off.
+#[tauri::command]
+pub fn storage_stop() {
+    STOP.store(true, SeqCst);
+}
+
+#[tauri::command]
+pub async fn storage_run(app: AppHandle, id: String, action: Action, target: Option<String>) -> Result<u64, String> {
+    let run = move || {
+        make_way(None);
+        work(&app, &id, action, target, &AtomicBool::new(false))
+    };
+    tauri::async_runtime::spawn_blocking(run).await.map_err(err)?
 }
 
 #[cfg(test)]
@@ -828,17 +1084,44 @@ mod tests {
     fn compresses_and_estimates() {
         let (base, dir, items) = sample("compact");
         let before = content(&dir);
-        let used = || items.iter().filter(|i| !i.is_dir).map(|i| disk_size(&dir.join(&i.path), i.len)).sum::<u64>();
+        let used = || used(&dir, &items);
         let size = total(&items);
+        let (go, halt) = (AtomicBool::new(false), AtomicBool::new(true));
+        let exe = dir.join("spiel.exe");
+        let lock = |on: bool| {
+            let mut rights = fs::metadata(&exe).unwrap().permissions();
+            rights.set_readonly(on);
+            fs::set_permissions(&exe, rights).unwrap();
+        };
         assert_eq!(used(), size);
-        compact(&dir, true).unwrap();
+        compact(&dir, true, &halt, QUIET).unwrap();
+        assert_eq!(used(), size);
+        lock(true);
+        compact(&dir, true, &go, QUIET).unwrap();
         let (small, guess) = (used(), estimate(&dir, &items));
         assert!(small < size / 2, "{small} of {size}");
         assert!((size - small).abs_diff(guess) < size / 5, "saved {}, guessed {guess}", size - small);
         assert_eq!(content(&dir), before);
-        compact(&dir, false).unwrap();
+        assert_eq!(scan(&dir).unwrap(), items); // the dates too
+        compact(&dir, true, &go, QUIET).unwrap();
+        assert_eq!(used(), small);
+        compact(&dir, false, &go, QUIET).unwrap();
         assert_eq!((used(), content(&dir)), (size, before));
+        lock(false);
+        let open = OpenOptions::new().read(true).share_mode(0).open(&exe).unwrap();
+        assert!(compact(&dir, true, &go, QUIET).is_err());
+        drop(open);
         fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn knows_what_is_worth_it_and_how_long_it_takes() {
+        const GB: u64 = 1 << 30;
+        assert!(worth(10 * GB, 10 * GB, 2 * GB, 0) && !worth(10 * GB, 10 * GB, GB / 2, 0) && !worth(100 * GB, 100 * GB, 4 * GB, 0));
+        // Compressed before: an estimate that is too good does not count, an update that brought back 2 GB does.
+        assert!(!worth(10 * GB, 7 * GB, 3 * GB, 7 * GB) && worth(12 * GB, 9 * GB, 0, 7 * GB));
+        assert_eq!(time_left(Duration::from_secs(10), 25, 100), Some(30));
+        assert_eq!((time_left(Duration::from_secs(1), 25, 100), time_left(Duration::from_secs(9), 0, 100)), (None, None));
     }
 
     #[test]

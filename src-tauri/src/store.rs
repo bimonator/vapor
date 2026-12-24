@@ -49,6 +49,12 @@ pub struct Game {
     pub archive: String,
     /// Bytes the game needs once unpacked.
     pub archive_size: u64,
+    /// Bytes Windows compression saves right now.
+    pub saved: u64,
+    /// Bytes on the disk after it was last compressed, 0 = never. What is above that came with updates.
+    pub packed: u64,
+    /// The user wants this one in full size, Vapor does not compress it on its own.
+    pub full: bool,
     /// "" = normal PC game, "switch", "ps2", "ps3", "gamecube", "wii", "port" or a console named by the user.
     pub system: String,
     /// Id of the emulator that starts the game, empty otherwise.

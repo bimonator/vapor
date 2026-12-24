@@ -4,7 +4,7 @@
 
 Ein leichter Spiele-Launcher für Windows. Steam, Epic, GOG, Emulatoren und eigene `.exe`-Spiele stehen in einer Bibliothek, du suchst also nicht mehr in fünf Launchern. Kostenlos, Open Source, ohne Vapor-Konto und ohne Tracking.
 
-> **Das ist eine Beta (0.5.4).** Es ist die erste Version für den Alltag, mit Fehlern musst du aber noch rechnen. Geht etwas schief, [sag bitte Bescheid](https://github.com/bimonator/vapor/issues).
+> **Das ist eine Beta (0.5.5).** Es ist die erste Version für den Alltag, mit Fehlern musst du aber noch rechnen. Geht etwas schief, [sag bitte Bescheid](https://github.com/bimonator/vapor/issues).
 
 **[Vapor herunterladen](https://github.com/bimonator/vapor/releases/latest)** · [English](README.md)
 

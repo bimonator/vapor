@@ -355,6 +355,7 @@ async function ahead(change, task) {
 // A history entry is a game id, null for home, 'pick', 'news', 'settings', or the address of a Steam page.
 function goTo(entry) {
   say('');
+  finished = null;
   web = entry?.startsWith('https://') ? entry : null;
   if (web) {
     renderNav();

@@ -130,7 +130,12 @@ const EN = {
   '{} ändern': 'Change {}', '{} übernommen.': '{} applied.', 'Emulator entfernt': 'Emulator removed', 'Entfernen': 'Remove', 'Die Einträge verschwinden aus der Bibliothek. Die Spieldateien bleiben.': 'The entries disappear from the library. The game files stay.', '1 Spiel': '1 game',
   '1 neues Spiel gefunden.': '1 new game found.', '{} neue Spiele gefunden.': '{} new games found.', 'Keine neuen Spiele gefunden.': 'No new games found.', 'Anderer Emulator': 'Other emulator', 'Bitte Programm und Spieleordner auswählen': 'Please choose a program and a game folder', 'Suche Spiele …': 'Searching for games …',
   // storage
-  'Speicherplatz': 'Disk space', 'Wird bearbeitet, Fortschritt steht unten.': 'Working on it, the progress is shown below.', 'Noch nie gespielt': 'Never played', 'Seit {} Monaten nicht gespielt': 'Not played for {} months',
+  'Speicherplatz': 'Disk space', 'Gerade ist ein anderes Spiel dran, Fortschritt steht unten.': 'Another game is being worked on, the progress is shown below.',
+  '{} ist fertig, kleiner geht es nicht': '{} is done, it does not get any smaller', '{} ist fertig: {} gespart': '{} is done: {} saved', '{} gespart': '{} saved', 'Auf Disketten wäre das ein Stapel von {} Metern': 'On floppy disks that would be a pile {} metres high',
+  'Restzeit wird berechnet': 'Working out the time left', 'noch etwa {} Sekunden': 'about {} seconds left', 'noch etwa {} Min.': 'about {} min left', '{} MB/s auf dem Laufwerk': '{} MB/s on the drive',
+  'Spiele automatisch verkleinern': 'Make games smaller automatically', 'Nur wenn es sich lohnt und gerade nichts läuft. Spielen geht ganz normal weiter': 'Only if it pays off and nothing is running. You keep playing as usual',
+  '{} gespart bei 1 Spiel': '{} saved on 1 game', '{} gespart bei {} Spielen': '{} saved on {} games', 'Automatisch verkleinert: {} gespart': 'Made smaller automatically: {} saved',
+  'Noch nie gespielt': 'Never played', 'Seit {} Monaten nicht gespielt': 'Not played for {} months',
   '{} belegt statt {}': '{} used instead of {}', '{} belegt': '{} used', 'Vapor kann hier Platz sparen, muss dafür aber wissen, in welchem Ordner das Spiel liegt.': 'Vapor can save space here, but needs to know which folder the game is in.',
   'Spielordner festlegen': 'Set game folder', 'Eingepackt: {} statt {}': 'Packed: {} instead of {}', 'Danach wieder spielbar. Braucht {} freien Platz.': 'Playable again afterwards. Needs {} of free space.',
   'Liegt auf einer anderen Platte, {}': 'On another drive, {}', 'Liegt auf einer anderen Platte, die gerade nicht angeschlossen ist': 'On another drive that is not connected right now',
@@ -187,8 +192,7 @@ const EN = {
   'Verknüpfter Ordner im Spiel: {}': 'Linked folder inside the game: {}', 'Verknüpfung nicht möglich: {}': 'Could not create the link: {}', 'Windows konnte nicht alle Dateien bearbeiten (fehlende Rechte oder Dateien in Benutzung).': 'Windows could not process all files (missing rights or files in use).', 'Zielordner nicht gefunden': 'Target folder not found',
   'Zu wenig Platz auf {}: {} GB nötig, {} GB frei': 'Not enough space on {}: {} GB needed, {} GB free', '{} Das Spiel liegt in {}: {}': '{} The game is in {}: {}', '{} Der Spielordner heißt jetzt {}: {}': '{} The game folder is now called {}: {}', '{} {} fehlt, Kopie: {}: {}': '{} {} is missing, copy: {}: {}',
   '{} gibt es schon': '{} already exists', '{} nicht gefunden': '{} not found', '{} nicht gefunden. Ist die Platte angeschlossen?': '{} not found. Is the drive connected?',
-  '{}: Packe … {} %': '{}: packing … {}%', '{}: Entpacke … {} %': '{}: unpacking … {}%', '{}: Kopiere … {} %': '{}: copying … {}%', '{}: Prüfe … {} %': '{}: checking … {}%',
-  '{}: Mache kleiner …': '{}: making it smaller …', '{}: Stelle volle Größe her …': '{}: restoring full size …',
+  '{}: {} … {} %, {}': '{}: {} … {}%, {}', 'Packe': 'Packing', 'Entpacke': 'Unpacking', 'Kopiere': 'Copying', 'Prüfe': 'Checking', 'Mache kleiner': 'Making it smaller', 'Stelle volle Größe her': 'Restoring full size',
 };
 
 /** t`${n} Spiele`: the text in the chosen language. */

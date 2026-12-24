@@ -22,6 +22,12 @@ assert.deepEqual(spots([[7, 4]]).at, [[0, .5]]);
 assert.equal(linePath([[0, 1], [.5, 0]], false), 'M0 100L50 0');
 assert.equal(linePath([[0, 1], [.5, 0]], true), 'M0 100H50V0');
 
+const rows = load('game', 'function rows', '\\n}', 'rows');
+assert.deepEqual(rows([200, 200, 200], [430, 180]), [[15, 15, 0], [0, 20]]); // two boxes next to a tall one, then one each
+assert.deepEqual(rows([200], [430, 180]), [[0], [0, 0]]); // no news below: nothing to line up with
+assert.deepEqual(rows([1500, 200], [400, 300, 300, 400, 210]), [[0, 10], [25, 25, 25, 25, 0]]); // an opened article
+assert.deepEqual(rows([], [100]), [[], [0]]);
+
 const goals = load('game', 'const GOALS', '\\n}', 'goals');
 const done = g => goals(g).filter(x => x.share === 1).map(x => `${x.kind} ${x.goal}`);
 assert.deepEqual(done({ starts: 0, playtime: 0 }), []);
