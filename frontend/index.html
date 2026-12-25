@@ -149,7 +149,7 @@
         </div>
         <div id="grid"></div>
         <p id="noHits" class="muted" hidden>Kein Spiel passt zu Suche und Filter.</p>
-        <p id="empty" class="muted" hidden>Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster.</p>
+        <p id="empty" class="muted" hidden>Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Bei Epic und GOG meldest du dich in den Einstellungen unter „Konten“ an. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster.</p>
       </section>
 
       <section id="newsPage" hidden>
@@ -217,7 +217,7 @@
           <h2>Konten</h2>
           <div>
             <div id="accounts" role="status"></div>
-            <small>Du meldest dich direkt beim Anbieter an, Vapor speichert kein Passwort. Installierte Spiele von Steam, Ubisoft, Rockstar und EA findet Vapor ohne Anmeldung</small>
+            <small>Epic und GOG: Du meldest dich direkt beim Anbieter an, Vapor speichert kein Passwort. Spiele von Ubisoft, Rockstar und EA findet Vapor von selbst, sobald sie installiert sind</small>
           </div>
         </div>
         <div class="setting">
@@ -229,8 +229,8 @@
         <div class="setting">
           <h2>Speicherplatz</h2>
           <div>
-            <label class="switch"><span>Spiele automatisch verkleinern<small>Nur wenn es sich lohnt und gerade nichts läuft. Spielen geht ganz normal weiter</small></span><input id="squeezeSwitch" type="checkbox" role="switch"><i></i></label>
-            <div class="switch"><span>Alle Spiele jetzt verkleinern<small>Eins nach dem anderen. Startest du ein Spiel, macht Vapor Pause und danach von selbst weiter</small></span><button id="squeezeNow">Starten</button></div>
+            <label class="switch"><span>Spiele automatisch verkleinern<small>Nur wenn es sich lohnt und gerade nichts läuft. Windows speichert die Dateien kleiner, gelöscht wird nichts</small></span><input id="squeezeSwitch" type="checkbox" role="switch"><i></i></label>
+            <div class="switch"><span>Alle Spiele jetzt verkleinern<small>Eins nach dem anderen, nur wo es sich lohnt. Startest du ein Spiel, macht Vapor Pause und danach von selbst weiter</small></span><button id="squeezeNow">Starten</button></div>
             <div class="switch" id="savedRow" hidden><span><b id="savedSum"></b><small id="savedPile"></small></span></div>
           </div>
         </div>
@@ -283,7 +283,7 @@
         </div>
         <div class="playbar">
           <button id="playBtn" class="play"><svg><use href="#i-play"/></svg><span>Spielen</span></button>
-          <button id="playMore" class="play more" aria-label="Spieloptionen"><svg><use href="#i-chevron"/></svg></button>
+          <button id="playMore" class="play more" aria-label="Eigenschaften" title="Eigenschaften"><svg><use href="#i-cog"/></svg></button>
           <div class="stat"><span>Zuletzt gespielt</span><b id="lastPlayed"></b></div>
           <div class="stat"><svg><use href="#i-clock"/></svg><span>Spielzeit</span><b id="playtime"></b></div>
           <div class="stat" id="achStat" hidden><svg><use href="#i-medal"/></svg><span>Errungenschaften</span><b><span id="achCount"></span><i class="bar"><i id="achBar"></i></i></b></div>

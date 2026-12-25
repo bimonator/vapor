@@ -455,4 +455,4 @@ const showKeyHint = async () => { $('keyHint').hidden = await invoke('has_sgdb_k
 $('keyHintBtn').onclick = () => { $('props').close(); show('settings'); $('key').focus(); };
 
 const loaded = run(refresh);
-loaded.then(importAll);
+loaded.then(importAll).then(greetUpdate);

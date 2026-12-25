@@ -418,6 +418,12 @@ $('homeBtn').onclick = $('libTab').onclick = () => show(null);
 $('newsTab').onclick = () => show('news');
 $('filter').oninput = () => { renderSidebar(); if (!current) renderHome(); };
 $('filter').onkeydown = e => { if (e.key === 'Escape' && !e.target.value) e.target.blur(); };
+window.addEventListener('keydown', e => {
+  if (!e.ctrlKey || e.key.toLowerCase() !== 'f' || document.querySelector('dialog[open]')) return;
+  e.preventDefault(); // not the search of the browser inside
+  if (document.querySelector('aside').hidden) show(null);
+  $('filter').focus();
+});
 $('sort').onchange = renderHome;
 for (const popup of document.querySelectorAll('[popover]')) {
   // Filters stay open, so several can be set.
@@ -492,7 +498,7 @@ let asking = false;
 listen('closing', async () => {
   if (asking) return;
   asking = true;
-  const sure = await confirm(t`Vapor arbeitet noch an einem Spiel. Wirklich beenden? Ein Download geht beim nächsten Mal weiter, Verschieben oder Packen beginnt von vorn.`).catch(() => true);
+  const sure = await confirm(t`Vapor arbeitet noch an deinen Spielen. Wirklich beenden? Downloads und Verkleinern gehen beim nächsten Mal weiter, Verschieben oder Packen beginnt von vorn.`).catch(() => true);
   asking = false;
   if (sure) appWindow.destroy();
 });
@@ -629,7 +635,7 @@ function turnRing() {
 $('updateBtn').onpointerenter = $('updateBtn').onfocus = () => { updateRing.hover = true; turnRing(); };
 $('updateBtn').onpointerleave = $('updateBtn').onblur = () => { updateRing.hover = false; };
 $('updateBtn').onclick = () => run(async () => {
-  if (update) return invoke('open_repo', { releases: true });
+  if (update) return installUpdate();
   $('updateBtn').disabled = updateRing.busy = true;
   turnRing();
   try {
@@ -639,11 +645,38 @@ $('updateBtn').onclick = () => run(async () => {
   }
   if (!update) say(t`Vapor ist aktuell`);
 }, t`Suche nach Update …`);
+const updateLabel = text => { $('updateBtn').lastElementChild.textContent = text; };
+/** Vapor swaps itself and starts again. If that does not work, the page with the download is offered. */
+async function installUpdate() {
+  $('updateBtn').disabled = updateRing.busy = true;
+  turnRing();
+  say(t`Vapor lädt Version ${update} und startet dann neu. Bibliothek und Einstellungen bleiben`);
+  localStorage.setItem('updated', update);
+  try {
+    await invoke('install_update');
+  } catch (e) {
+    localStorage.removeItem('updated');
+    $('updateBtn').disabled = updateRing.busy = false;
+    updateLabel(t`${update} laden`);
+    lastError = String(e);
+    say(lastError);
+    if (!/danach aktualisieren$/.test(e) && await confirm(t`${tr(lastError)}. Stattdessen die Seite mit dem Download öffnen?`)) await invoke('open_repo', { releases: true });
+  }
+}
+listen('update-progress', ({ payload }) => updateLabel(`${payload} %`));
+/** Once after an update, when the first import no longer uses the status line. */
+async function greetUpdate() {
+  const wanted = localStorage.getItem('updated');
+  if (!wanted) return;
+  localStorage.removeItem('updated');
+  if (await window.__TAURI__.app.getVersion() === wanted) say(t`Vapor ist jetzt auf Version ${wanted}`);
+}
 async function lookForUpdate() {
   update = await invoke('check_update');
   if (!update) return;
   $('updateBtn').classList.add('ready');
-  $('updateBtn').lastElementChild.textContent = t`${update} laden`;
+  updateLabel(t`${update} laden`);
+  $('updateBtn').title = t`Lädt Version ${update} und startet Vapor neu`;
   say(t`Version ${update} ist da`);
 }
 // Unasked and silent: being offline is no news. Once a day for those who never close Vapor.

@@ -4,7 +4,7 @@
 
 A lightweight game launcher for Windows. Steam, Epic, GOG, emulators and your own `.exe` games stand in one library, so you no longer search through five launchers. Free, open source, no Vapor account, no tracking.
 
-> **This is a beta (0.5.6).** It is the first version meant for everyday use, but errors are still likely. If something goes wrong, please [tell us](https://github.com/bimonator/vapor/issues).
+> **This is a beta (0.5.7).** It is the first version meant for everyday use, but errors are still likely. If something goes wrong, please [tell us](https://github.com/bimonator/vapor/issues).
 
 **[Download Vapor](https://github.com/bimonator/vapor/releases/latest)** · [Anleitung auf Deutsch](README.de.md)
 
@@ -35,7 +35,7 @@ Steam itself has to be installed. Vapor finds your games, starts them, and hands
 
 ### Update or remove Vapor
 
-For a new version, close Vapor, download the new zip and replace the old folder. Your library stays, it lies elsewhere. To remove Vapor, turn off **Start with Windows** in the settings, then delete the Vapor folder and both folders named `com.gamelauncher.app`, in `%APPDATA%` and in `%LOCALAPPDATA%`. Installed games stay on your PC.
+When there is a new version, a button lights up at the top with its number, for example **Get 0.5.8**. One click, and Vapor loads the update, checks it and restarts. Library, keys, accounts and settings stay. This works from 0.5.7 on. Older versions need the new zip once: close Vapor and replace the old folder. To remove Vapor, turn off **Start with Windows** in the settings, then delete the Vapor folder and both folders named `com.gamelauncher.app`, in `%APPDATA%` and in `%LOCALAPPDATA%`. Installed games stay on your PC.
 
 ## Light on your PC
 

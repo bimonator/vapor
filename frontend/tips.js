@@ -4,7 +4,7 @@ const TIPS = [
   ['#homeBtn', t`Hier liegen alle Spiele, sortiert nach Launcher`, 'right'],
   ['.fan-card.middle', t`Greif die Karte und schüttel sie, ein Klick öffnet das Spiel`],
   ['#pickTab', t`Keine Idee? Zieh dir hier ein Spiel vom Stapel`],
-  ['#gearBtn', t`Design, Sprache und schönere Cover stellst du hier ein`],
+  ['#gearBtn', t`Hier meldest du dich bei Epic und GOG an und stellst Design, Sprache und Cover ein`],
 ];
 
 function showTips() {

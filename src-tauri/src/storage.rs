@@ -57,9 +57,9 @@ impl Drop for Job {
     }
 }
 
-/// Something that starts over if Vapor is closed. What it does on its own just goes on next time.
+/// Something the user is waiting for. What Vapor does on its own just goes on next time.
 pub fn any_busy() -> bool {
-    !AUTO.load(SeqCst) && BUSY.lock().is_ok_and(|b| b.is_some())
+    if AUTO.load(SeqCst) { PATIENT.load(SeqCst) } else { BUSY.lock().is_ok_and(|b| b.is_some()) }
 }
 
 pub fn busy(id: &str) -> bool {
@@ -78,6 +78,18 @@ pub fn make_way(id: Option<&str>) {
         }
         thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// Before an update. What Vapor does on its own can wait, the rest and a running game cannot.
+pub fn may_restart(app: &AppHandle) -> Result<(), String> {
+    let asked = AUTO.load(SeqCst) && PATIENT.load(SeqCst);
+    if !asked {
+        make_way(None);
+    }
+    if asked || BUSY.lock().is_ok_and(|b| b.is_some()) {
+        return Err("Vapor arbeitet gerade an deinen Spielen. Bitte danach aktualisieren".into());
+    }
+    if playing(app) { Err("Es läuft gerade ein Spiel. Bitte danach aktualisieren".into()) } else { Ok(()) }
 }
 
 pub fn frozen(game: &Game) -> bool {
@@ -899,7 +911,7 @@ fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>, stop:
     let (mount, format, _) = drive(&dir)?;
     if compacting {
         if !format.eq_ignore_ascii_case("ntfs") {
-            return Err("Platz sparen geht nur auf NTFS-Platten.".into());
+            return Err("Verkleinern geht nur auf NTFS-Platten.".into());
         }
         let on = action == Action::Compress;
         let items = scan(&dir)?;

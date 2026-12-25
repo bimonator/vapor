@@ -31,7 +31,11 @@ async function showAutostart() {
 // --- accounts at Epic and GOG ---
 async function showAccounts() {
   const list = await invoke('accounts');
-  $('accounts').replaceChildren(...list.map(({ shop, name, expired }) => {
+  // People look for Steam here, it needs no account in Vapor.
+  const steam = games.filter(g => g.source === 'steam' && !g.hidden).length;
+  const steamRow = el('div', { className: 'switch' }, el('span', { textContent: SOURCES.steam },
+    el('small', { textContent: steam ? t`${steam} Spiele, ohne Anmeldung aus Steam gelesen` : t`Keine Spiele gefunden. Steam muss installiert und dort angemeldet sein` })));
+  $('accounts').replaceChildren(steamRow, ...list.map(({ shop, name, expired }) => {
     const count = games.filter(g => g.source === shop && !g.hidden).length;
     const note = name === null ? t`Nicht angemeldet` : expired ? t`Anmeldung abgelaufen` : [name, count === 1 ? t`1 Spiel` : t`${count} Spiele`].filter(Boolean).join(' · ');
     const signIn = el('button', { textContent: t`Anmelden`, onclick: () => run(() => invoke('sign_in', { shop }), t`Öffne die Anmeldung …`) });

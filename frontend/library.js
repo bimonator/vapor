@@ -60,7 +60,7 @@ function renderFilter() {
     }))];
   }));
   if (focus) $('filterMenu').querySelector(`[data-filter="${CSS.escape(focus)}"]`)?.focus();
-  $('filterBtn').firstElementChild.textContent = chosen.size ? filterText() : t`Alle Genres und Launcher`;
+  $('filterBtn').firstElementChild.textContent = chosen.size ? filterText() : t`Genres und Launcher`;
   $('filterBtn').classList.toggle('on', chosen.size > 0);
   $('filterClear').hidden = !chosen.size;
 }

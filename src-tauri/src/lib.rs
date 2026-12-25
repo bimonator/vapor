@@ -355,13 +355,14 @@ pub fn run() {
         .setup(|app| {
             // Created hidden (tauri.conf.json), so a minimized start does not flash.
             let window = app.get_window("main").ok_or("Kein Fenster")?;
-            if std::env::args().any(|a| a == settings::MINIMIZED) { window.minimize()? } else { window.show()? }
+            if std::env::args().any(|a| a == settings::MINIMIZED) && !update::just_updated() { window.minimize()? } else { window.show()? }
             let handle = app.handle().clone();
             let feeling = handle.clone();
             std::thread::spawn(move || feel::keep(&feeling));
             std::thread::spawn(move || {
                 bridge::end(&handle); // left over from a crash
                 loader::tidy(&handle);
+                update::tidy();
                 track(handle)
             });
             Ok(())
@@ -436,6 +437,7 @@ pub fn run() {
             feeds::feed,
             feeds::open_article,
             update::check_update,
+            update::install_update,
             update::open_repo,
             library::set_labels,
             library::save_category,

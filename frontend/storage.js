@@ -1,4 +1,4 @@
-// Disk space panel on the game page. Shown as: compress = Platz sparen, move = Auf andere Platte, freeze = Einpacken, restore = Entpacken or Zurücklegen.
+// Disk space panel on the game page. Shown as: compress = Spiel verkleinern, uncompress = Volle Größe, move = Auf andere Platte, freeze = Einpacken, restore = Entpacken or Zurücklegen.
 
 /** From `whole` GB on without decimals. */
 const gb = (bytes, whole = Infinity) => bytes < 2 ** 30 ? `${Math.ceil(bytes / 2 ** 20)} MB` : `${(bytes / 2 ** 30).toLocaleString(LOCALE, { maximumFractionDigits: bytes < whole * 2 ** 30 ? 1 : 0 })} GB`;
@@ -105,9 +105,9 @@ function storageBody(g, s) {
     ...(compressed ? [small(saved)] : []),
     ...(idle ? [small(`${idle}.`)] : []),
     ...(s.ntfs && (worth || !compressed) ? [compressed
-      ? choice(t`Wieder Platz sparen`, 'compress', t`Ein Update hat das Spiel wieder größer gemacht.${saves}`)
-      : choice(t`Platz sparen`, 'compress', t`Windows speichert die Dateien kleiner. Du spielst ganz normal weiter.${saves || t` Lohnt sich hier kaum.`}`)] : []),
-    ...(compressed ? [choice(t`Platz sparen aus`, 'uncompress', t`Speichert die Dateien wieder in voller Größe.`)] : []),
+      ? choice(t`Wieder verkleinern`, 'compress', t`Ein Update hat das Spiel wieder größer gemacht.${saves}`)
+      : choice(t`Spiel verkleinern`, 'compress', t`Windows speichert die Dateien kleiner. Du spielst ganz normal weiter.${saves || t` Lohnt sich hier kaum.`}`)] : []),
+    ...(compressed ? [choice(t`Volle Größe`, 'uncompress', t`Speichert die Dateien wieder in voller Größe.`)] : []),
     choice(t`Auf andere Platte`, 'move', t`Zieht das Spiel um. Bleibt spielbar, lädt auf einer langsamen Platte länger.`, t`Ordner auf einer anderen Platte wählen`),
     choice(t`Einpacken`, 'freeze', t`Für Spiele, die du lange nicht spielst. Wird so klein wie möglich, muss vor dem Spielen aber erst entpackt werden.`, t`Ordner für das eingepackte Spiel wählen`),
   ];

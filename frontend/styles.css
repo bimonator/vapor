@@ -93,7 +93,7 @@ strong, b { font-weight: 500; }
 #gearBtn { padding: 0 8px; margin-right: 8px; }
 #gearBtn svg { width: 20px; height: 20px; }
 .topbar { position: relative; isolation: isolate; white-space: nowrap; }
-@media (max-width: 1050px) { .tool span { display: none; } }
+@media (max-width: 1050px) { .tool:not(.ready) span { display: none; } }
 .brand:hover, .arrow:not(:disabled):hover, .win:hover { background: var(--raised); color: var(--text); }
 .win { transition: background-color .28s ease-out, color .28s ease-out; }
 .win:active:not(:disabled) { scale: 1; }
@@ -613,7 +613,7 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .setting .select { width: 200px; }
 .setting [type="color"] { width: 72px; height: 32px; padding: 4px; border: 1px solid var(--edge); background: var(--bg); cursor: pointer; }
 .setting label:has(> .select) { flex-direction: row; align-items: center; justify-content: space-between; min-height: 60px; color: var(--text); font-size: 15px; }
-.form .switch { padding: 0; min-height: 60px; background: none; font-size: 15px; }
+.form .switch { padding: 6px 0; min-height: 60px; background: none; font-size: 15px; }
 .form .switch > span { min-width: 0; overflow-wrap: anywhere; }
 .form .switch > .row { flex: none; flex-direction: row; }
 .form .switch:has(:disabled) { opacity: .45; cursor: default; }
