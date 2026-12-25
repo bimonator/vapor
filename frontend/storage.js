@@ -30,6 +30,7 @@ const storageJob = (action, title) => run(async () => {
     say(action === 'compress' ? doneText(name, freed) : t`${name}: fertig`);
   } finally {
     working = false;
+    stale = true;
     job = null;
     paintJob();
     await refresh();
@@ -70,6 +71,74 @@ function jobBox() {
   return box;
 }
 
+// --- the drive as a bar ---
+let drives = kept('drives') ?? [];
+let stale = false; // a game changed its size, so everything has to be counted again
+
+function driveBox(d, frees) {
+  const inGames = d.games.reduce((sum, g) => sum + g.size, 0);
+  const gain = Math.min(frees, inGames);
+  const largest = d.games.slice(0, 3).map(g => `${g.name} (${gb(g.size)})`).join(', ');
+  const after = gain ? t`Nach dem Verkleinern wären ${gb(d.free + gain)} frei` : '';
+  const parts = [
+    ['games', t`Spiele in Vapor`, inGames - gain, d.games.length === 1 ? largest : t`${d.games.length} Spiele, am größten: ${largest}`],
+    ['frees', t`Wird beim Verkleinern frei`, gain, after],
+    ['programs', t`Programme`, d.programs, t`Installierte Programme, ohne die Spiele in Vapor`],
+    ['rest', t`Alles andere`, Math.max(0, d.total - d.free - inGames - d.programs), t`Eigene Dateien, Windows und Spiele, die Vapor nicht kennt`],
+    ['free', t`Frei`, d.free, after || t`${Math.round(d.free / d.total * 100)} % vom Laufwerk`],
+  ].filter(([, , size]) => size > 0);
+  const note = el('small', { textContent: after });
+  const nodes = [];
+  const lit = (kind, text) => {
+    for (const node of nodes) node.classList.toggle('on', node.dataset.part === kind);
+    note.textContent = text;
+  };
+  const part = (node, kind, text) => {
+    node.dataset.part = kind;
+    node.onpointerenter = node.onfocus = () => lit(kind, text);
+    node.onpointerleave = node.onblur = () => lit(null, after);
+    nodes.push(node);
+    return node;
+  };
+  return [
+    el('div', { className: 'drive-head' }, el('b', { textContent: t`Laufwerk ${d.mount.replace('\\', '')}` }), el('span', { textContent: t`${gb(d.free)} von ${gb(d.total)} frei` })),
+    el('div', { className: 'drive-bar', ariaHidden: 'true' }, ...parts.map(([kind, , size, text]) => {
+      const node = part(el('i'), kind, text);
+      node.style.setProperty('--share', size / d.total);
+      return node;
+    })),
+    el('ul', {}, ...parts.map(([kind, name, size, text]) => part(el('li', { tabIndex: 0 }, el('span', { textContent: name }), el('b', { textContent: gb(size) })), kind, text))),
+    note];
+}
+
+/** The drive `path` lies on, empty until it is measured. `frees`: bytes that the offered compression would give back. */
+function driveSlot(path, frees = 0) {
+  const node = el('div', { className: 'drive' });
+  node.paint = () => {
+    const d = drives.find(d => path.toUpperCase().startsWith(d.mount));
+    node.hidden = !d;
+    if (d) node.replaceChildren(...driveBox(d, frees));
+  };
+  node.paint();
+  return node;
+}
+
+/** Shows what was measured last, then what is true now. Without an answer the bar just stays away. */
+async function measureDrives() {
+  const fresh = stale;
+  stale = false;
+  const paint = () => {
+    $('driveBars').replaceChildren(...drives.map(d => driveSlot(d.mount)));
+    document.querySelector('#storage .drive')?.paint?.();
+  };
+  paint();
+  const now = await invoke('drives', { fresh }).catch(() => null);
+  if (!now || JSON.stringify(now) === JSON.stringify(drives)) return;
+  drives = now;
+  keep('drives', drives);
+  paint();
+}
+
 function idleText(g) {
   if (!g.last_played) return t`Noch nie gespielt`;
   const months = Math.floor((Date.now() / 1000 - g.last_played) / (30 * 86400));
@@ -88,11 +157,11 @@ function storageBody(g, s) {
       el('button', { textContent: t`Spielordner festlegen`, onclick: chooseDir })];
   }
   if (s.state === 'frozen') {
-    return [line(t`Eingepackt: ${gb(s.disk)} statt ${gb(s.size)}`), small(s.place),
+    return [line(t`Eingepackt: ${gb(s.disk)} statt ${gb(s.size)}`), small(s.place), driveSlot(s.place),
       choice(t`Entpacken`, 'restore', t`Danach wieder spielbar. Braucht ${gb(s.size)} freien Platz.`)];
   }
   if (s.state === 'moved') {
-    return [line(s.size ? t`Liegt auf einer anderen Platte, ${used}` : t`Liegt auf einer anderen Platte, die gerade nicht angeschlossen ist`), small(s.place),
+    return [line(s.size ? t`Liegt auf einer anderen Platte, ${used}` : t`Liegt auf einer anderen Platte, die gerade nicht angeschlossen ist`), small(s.place), driveSlot(s.place),
       choice(t`Zurücklegen`, 'restore', t`Kommt zurück an den alten Platz.`)];
   }
   const { worth } = s;
@@ -104,6 +173,7 @@ function storageBody(g, s) {
     line(used),
     ...(compressed ? [small(saved)] : []),
     ...(idle ? [small(`${idle}.`)] : []),
+    driveSlot(g.dir, worth ? s.saves : 0),
     ...(s.ntfs && (worth || !compressed) ? [compressed
       ? choice(t`Wieder verkleinern`, 'compress', t`Ein Update hat das Spiel wieder größer gemacht.${saves}`)
       : choice(t`Spiel verkleinern`, 'compress', t`Windows speichert die Dateien kleiner. Du spielst ganz normal weiter.${saves || t` Lohnt sich hier kaum.`}`)] : []),
@@ -130,6 +200,7 @@ function loadStorage() {
   const busy = () => working || job?.id === id;
   if (job?.id === id) return show(...jobBox());
   if (working) return show(el('div', { className: 'muted', textContent: t`Gerade ist ein anderes Spiel dran, Fortschritt steht unten.` }));
+  measureDrives();
   // Measuring reads the whole folder, so the last sizes stand there meanwhile. The backend checks again before it does anything.
   const answer = invoke('storage_info', { id });
   const paint = s => s.state === 'none' ? $('storage').replaceChildren() : show(...storageBody(currentGame(), s));
@@ -216,6 +287,7 @@ async function squeezeAll(patient) {
 async function squeezed(sum) {
   const [asked, stopped] = [queued, stopping];
   squeezing = queued = waiting = stopping = false;
+  stale ||= sum?.count > 0;
   round = null;
   if (!working) job = null;
   paintJob();

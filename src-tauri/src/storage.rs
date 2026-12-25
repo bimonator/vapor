@@ -3,6 +3,7 @@
 use crate::store::{self, Game, change_games, err, find};
 use crate::{processes, runs, win, with_targets};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom};
 use std::os::windows::ffi::OsStrExt;
@@ -831,6 +832,95 @@ fn info(app: &AppHandle, id: &str) -> Result<Info, String> {
     Ok(Info { state: "normal", place: String::new(), size, disk, saves, ntfs, worth: ntfs && worth(size, disk, saves, game.packed), direct, todo })
 }
 
+#[derive(Serialize, Clone)]
+struct Share {
+    name: String,
+    size: u64,
+}
+
+/// What fills a drive. The rest up to `total` is everything else.
+#[derive(Serialize, Clone)]
+pub struct Drive {
+    mount: String,
+    total: u64,
+    free: u64,
+    programs: u64,
+    /// The installed games of the library on it, the largest first.
+    games: Vec<Share>,
+}
+
+/// Bytes of the files below `dir`, as far as they may be read. Links and the folders in `not` (as from `win`) are left out.
+fn weight(dir: &Path, not: &HashSet<String>) -> u64 {
+    let size = |entry: fs::DirEntry| {
+        let meta = entry.metadata().ok()?;
+        if meta.file_type().is_symlink() {
+            return None;
+        }
+        let path = entry.path();
+        Some(if !meta.is_dir() { meta.len() } else if not.contains(&win(&path.to_string_lossy())) { 0 } else { weight(&path, not) })
+    };
+    fs::read_dir(dir).into_iter().flatten().flatten().filter_map(size).sum()
+}
+
+fn measure(mount: &str, total: u64, free: u64, games: &[(PathBuf, &Game)]) -> Drive {
+    let dirs: HashSet<String> = games.iter().map(|(dir, _)| win(&dir.to_string_lossy())).collect();
+    let mut shares: Vec<Share> = games
+        .iter()
+        .map(|(dir, g)| {
+            // A packed game is one file, a compressed one takes less than its files say.
+            let size = if dir.is_file() { fs::metadata(dir).map_or(0, |m| m.len()) } else { weight(dir, &HashSet::new()).saturating_sub(g.saved) };
+            Share { name: g.name.clone(), size }
+        })
+        .filter(|s| s.size > 0)
+        .collect();
+    shares.sort_by_key(|s| std::cmp::Reverse(s.size));
+    let own = std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("Programs")).filter(|dir| win(&dir.to_string_lossy()).starts_with(mount));
+    let programs = ["Program Files", "Program Files (x86)", "ProgramData"].iter().map(|name| Path::new(mount).join(name)).chain(own).map(|dir| weight(&dir, &dirs)).sum();
+    Drive { mount: mount.to_uppercase(), total, free, programs, games: shares }
+}
+
+/// The drives that hold games. Walking through all folders takes a while, so what lies on them is counted again only after ten minutes or if `fresh`.
+#[tauri::command]
+pub async fn drives(app: AppHandle, fresh: bool) -> Result<Vec<Drive>, String> {
+    static KNOWN: Mutex<Option<(Instant, Vec<Drive>)>> = Mutex::new(None);
+    let look = move || {
+        // Held all the time: a second question waits for the same answer.
+        let mut known = KNOWN.lock().map_err(err)?;
+        let disks: Vec<(String, u64, u64)> =
+            Disks::new_with_refreshed_list().iter().map(|d| (d.mount_point().to_string_lossy().to_lowercase(), d.total_space(), d.available_space())).collect();
+        if let Some((_, list)) = known.as_mut().filter(|(at, _)| !fresh && at.elapsed() < Duration::from_secs(600)) {
+            for drive in list.iter_mut() {
+                if let Some((_, _, free)) = disks.iter().find(|(mount, ..)| mount.eq_ignore_ascii_case(&drive.mount)) {
+                    drive.free = *free;
+                }
+            }
+            return Ok(list.clone());
+        }
+        let games = store::games(&app)?;
+        let mut places: Vec<(PathBuf, &Game)> = Vec::new();
+        for g in games.iter().filter(|g| !g.missing && !g.dir.is_empty() && g.source != "emulator") {
+            let dir = if frozen(g) { PathBuf::from(&g.archive) } else { fs::read_link(&g.dir).unwrap_or_else(|_| PathBuf::from(&g.dir)) };
+            let new = !places.iter().any(|(other, _)| win(&other.to_string_lossy()) == win(&dir.to_string_lossy()));
+            if dir.exists() && new {
+                places.push((dir, g));
+            }
+        }
+        let list: Vec<Drive> = thread::scope(|scope| {
+            let jobs: Vec<_> = disks
+                .iter()
+                .filter_map(|(mount, total, free)| {
+                    let here: Vec<_> = places.iter().filter(|(dir, _)| win(&dir.to_string_lossy()).starts_with(mount.as_str())).cloned().collect();
+                    (!here.is_empty()).then(|| scope.spawn(move || measure(mount, *total, *free, &here)))
+                })
+                .collect();
+            jobs.into_iter().filter_map(|job| job.join().ok()).collect()
+        });
+        *known = Some((Instant::now(), list.clone()));
+        Ok(list)
+    };
+    tauri::async_runtime::spawn_blocking(look).await.map_err(err)?
+}
+
 /// Own games only have an .exe; the user names the folder once instead of the launcher guessing it.
 #[tauri::command]
 pub fn set_dir(app: AppHandle, id: String, dir: String) -> Result<(), String> {
@@ -1124,6 +1214,22 @@ mod tests {
         fs::write(base.join(r"steamapps\appmanifest_7.acf"), "manifest").unwrap();
         let items = scan(&dir).unwrap();
         (base, dir, items)
+    }
+
+    #[test]
+    fn weighs_without_links_and_left_out_folders() {
+        let (base, dir, items) = sample("weight");
+        let all = total(&items);
+        assert_eq!(weight(&base, &HashSet::new()), all + 8); // and the manifest
+        junction::create(&dir, base.join(r"ziel\link")).unwrap();
+        assert_eq!(weight(&base, &HashSet::new()), all + 8);
+        assert_eq!(weight(&base, &HashSet::from([win(&dir.to_string_lossy())])), 8);
+        assert_eq!(weight(&base.join("fehlt"), &HashSet::new()), 0);
+        let game = Game { saved: 100, ..steam_game(&dir) };
+        let drive = measure("x:\\", 1000, 10, &[(dir.clone(), &game)]);
+        assert_eq!((drive.mount.as_str(), drive.programs, drive.games[0].size), ("X:\\", 0, all - 100));
+        fs::remove_dir(base.join(r"ziel\link")).unwrap();
+        fs::remove_dir_all(base).unwrap();
     }
 
     fn steam_game(dir: &Path) -> Game {

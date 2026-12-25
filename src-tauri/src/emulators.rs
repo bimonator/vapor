@@ -31,25 +31,43 @@ pub struct Emulator {
 
 #[derive(Serialize)]
 pub struct Preset {
-    key: &'static str,
-    name: &'static str,
+    pub key: &'static str,
+    pub name: &'static str,
     system: &'static str,
     args: &'static str,
+    /// How the name of its program begins, in small letters.
+    #[serde(skip)]
+    pub exe: &'static str,
 }
 
-const fn preset(key: &'static str, name: &'static str, system: &'static str, args: &'static str) -> Preset {
-    Preset { key, name, system, args }
+const fn preset(key: &'static str, name: &'static str, system: &'static str, exe: &'static str, args: &'static str) -> Preset {
+    Preset { key, name, system, args, exe }
 }
+
+/// Start commands of the lower half as in Playnite's emulator profiles, shadPS4 as in its source (24 Dec 2026).
+pub const PRESETS: [Preset; 17] = [
+    preset("eden", "Eden", "switch", "eden", "-f -g {rom}"),
+    preset("ryujinx", "Ryujinx", "switch", "ryujinx", "--fullscreen {rom}"),
+    preset("pcsx2", "PCSX2", "ps2", "pcsx2", "-batch -nogui -fullscreen -- {rom}"),
+    preset("rpcs3", "RPCS3", "ps3", "rpcs3", "--no-gui --fullscreen {rom}"),
+    preset("dolphin", "Dolphin", "gamecube", "dolphin", "-b -e {rom}"),
+    preset("cemu", "Cemu", "wiiu", "cemu", "-f -g {rom}"),
+    preset("azahar", "Azahar", "3ds", "azahar", "{rom}"),
+    preset("melonds", "melonDS", "ds", "melonds", "{rom} -f"),
+    preset("mgba", "mGBA", "gba", "mgba", "{rom}"),
+    preset("snes9x", "Snes9x", "snes", "snes9x", "{rom} -fullscreen"),
+    preset("duckstation", "DuckStation", "ps1", "duckstation", "-batch -fullscreen {rom}"),
+    preset("ppsspp", "PPSSPP", "psp", "ppssppwindows", "{rom} --pause-menu-exit --fullscreen"),
+    preset("shadps4", "shadPS4", "ps4", "shadps4", "-f true -g {rom}"),
+    preset("shadps4qt", "shadPS4 Launcher", "ps4", "shadps4qtlauncher", "-d -g {rom}"),
+    preset("xemu", "xemu", "xbox", "xemu", "-dvd_path {rom} -full-screen"),
+    preset("xenia", "Xenia", "xbox360", "xenia", "{rom}"),
+    preset("flycast", "Flycast", "dreamcast", "flycast", "{rom}"),
+];
 
 #[tauri::command]
-pub fn emulator_presets() -> [Preset; 5] {
-    [
-        preset("eden", "Eden", "switch", "-f -g {rom}"),
-        preset("ryujinx", "Ryujinx", "switch", "--fullscreen {rom}"),
-        preset("pcsx2", "PCSX2", "ps2", "-batch -nogui -fullscreen -- {rom}"),
-        preset("rpcs3", "RPCS3", "ps3", "--no-gui --fullscreen {rom}"),
-        preset("dolphin", "Dolphin", "gamecube", "-b -e {rom}"),
-    ]
+pub fn emulator_presets() -> [Preset; 17] {
+    PRESETS
 }
 
 // --- emulators.json ---
@@ -244,7 +262,17 @@ fn wanted(system: &str, path: &Path) -> bool {
         "switch" => SWITCH.contains(&ext),
         "ps2" => PS2.contains(&ext) || (ext == "bin" && path.with_extension("cue").is_file()),
         "gamecube" | "wii" => NINTENDO.contains(&ext),
-        "ps3" => ext == "iso",
+        "ps3" | "xbox" => ext == "iso",
+        "ps4" => false, // only folders
+        "wiiu" => ["wua", "wud", "wux", "rpx"].contains(&ext),
+        "3ds" => ["3ds", "3dsx", "cci", "zcci", "cxi"].contains(&ext),
+        "ds" => ["nds", "zip", "7z"].contains(&ext),
+        "gba" => ["gba", "gbc", "gb", "zip", "7z"].contains(&ext),
+        "snes" => ["sfc", "smc", "zip", "7z"].contains(&ext),
+        "ps1" => ["cue", "chd", "iso", "pbp"].contains(&ext),
+        "psp" => ["iso", "cso", "pbp", "chd"].contains(&ext),
+        "xbox360" => ["iso", "xex", "zar"].contains(&ext),
+        "dreamcast" => ["gdi", "cdi", "chd", "cue"].contains(&ext),
         // A bin with a cue is listed through the cue.
         _ => [&SWITCH[..], &PS2[..], &NINTENDO[..], &OTHER[..]].iter().any(|list| list.contains(&ext)),
     };
@@ -267,9 +295,20 @@ fn found(system: &str, path: PathBuf) -> Found {
     Found { name: clean_name(&stem), system: system.into(), path }
 }
 
-/// A PS3 game that is a folder, on disc layout or installed on RPCS3's virtual disk.
+/// A PS4 game, or a PS3 game that is a folder, on disc layout or installed on RPCS3's virtual disk.
 /// None if `dir` is an ordinary folder, Some(None) if it holds nothing to start and is not to be searched.
-fn ps3_folder(system: &str, dir: &Path) -> Option<Option<Found>> {
+fn game_folder(system: &str, dir: &Path) -> Option<Option<Found>> {
+    let title = |info: &HashMap<String, String>| {
+        let title = info.get("TITLE").map(|t| t.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|t| !t.is_empty());
+        title.unwrap_or_else(|| clean_name(&dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))
+    };
+    let ps4 = dir.join("sce_sys").join("param.sfo");
+    if ps4.is_file() {
+        let (info, exe) = (param_sfo(&ps4), dir.join("eboot.bin"));
+        // Updates and add-ons lie next to the games in folders of their own.
+        let game = exe.is_file() && info.get("CATEGORY").is_none_or(|c| c.trim() == "gd");
+        return Some(game.then(|| Found { name: title(&info), system: system.into(), path: exe }));
+    }
     let named = |p: Option<&Path>, name: &str| p.and_then(Path::file_name).is_some_and(|n| n.eq_ignore_ascii_case(name));
     let parent = dir.parent();
     let on_hdd = named(parent, "game") && named(parent.and_then(Path::parent), "dev_hdd0");
@@ -283,9 +322,7 @@ fn ps3_folder(system: &str, dir: &Path) -> Option<Option<Found>> {
     if !exe.is_file() || (on_hdd && info.get("CATEGORY").map(String::as_str) != Some("HG")) {
         return Some(None);
     }
-    let title = info.get("TITLE").map(|t| t.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|t| !t.is_empty());
-    let folder = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Some(Some(Found { name: title.unwrap_or_else(|| clean_name(&folder)), system: system.into(), path: exe }))
+    Some(Some(Found { name: title(&info), system: system.into(), path: exe }))
 }
 
 /// Game files below `root`. Links and junctions are not followed.
@@ -294,7 +331,7 @@ fn scan(system: &str, root: &Path) -> Vec<Found> {
     let (mut out, mut seen) = (Vec::new(), 0);
     let mut queue = vec![(root.to_path_buf(), 0)];
     while let Some((dir, depth)) = queue.pop() {
-        if folders && let Some(game) = ps3_folder(system, &dir) {
+        if folders && let Some(game) = game_folder(system, &dir) {
             out.extend(game);
             continue;
         }
@@ -715,7 +752,7 @@ mod tests {
         assert_eq!(names("switch"), ["A"]);
         assert_eq!(names("ps2"), ["d"]);
         assert_eq!(names("ps3"), ["Disc Spiel", "NPEB00001"]);
-        assert_eq!(names("snes"), ["A", "Disc Spiel", "NPEB00001", "d"]);
+        assert_eq!(names("n64"), ["A", "Disc Spiel", "NPEB00001", "d"]);
         assert!(scan("switch", &dir.join("missing")).is_empty());
 
         let emulator = Emulator { id: "e".into(), ..Emulator::default() };
@@ -726,6 +763,20 @@ mod tests {
         assert_eq!(add(&mut games, &emulator, scan("switch", &dir)), 0);
         assert!(games.len() == 1 && games[0].source == "emulator" && games[0].system == "switch");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn finds_unpacked_ps4_games() {
+        let base = temp("ps4");
+        for (dir, kind) in [("CUSA1", "gd"), ("CUSA1-patch", "gp"), ("CUSA2", "gd")] {
+            put(&base.join(dir).join("sce_sys").join("param.sfo"), &param(&[("CATEGORY", kind), ("TITLE", "Mein  Spiel")]));
+            if dir != "CUSA2" {
+                put(&base.join(dir).join("eboot.bin"), b"x");
+            }
+        }
+        let list = scan("ps4", &base);
+        assert_eq!(list.iter().map(|f| (f.name.as_str(), f.path.clone())).collect::<Vec<_>>(), [("Mein Spiel", base.join("CUSA1").join("eboot.bin"))]);
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

@@ -29,7 +29,7 @@ function shuffled(list) {
   return out;
 }
 
-const deckCard = g => el('div', { className: 'deck-card' }, g.cover ? artImg(g.cover, 260, { loading: 'eager', draggable: false }) : el('span', { textContent: g.name }));
+const deckCard = g => el('div', { className: 'deck-card' }, g.cover ? artImg(g.cover, 336, { loading: 'eager', draggable: false }) : el('span', { textContent: g.name }));
 
 /** Every card lies a little further to the side than the one above. */
 function stack() {

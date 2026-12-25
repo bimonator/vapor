@@ -1,9 +1,8 @@
-//! Looks for a newer version on GitHub and puts it in the place of this one.
+//! Looks for a newer version on GitHub and lets its installer (scripts/setup.iss) put it in the place of this one.
 //! Library, keys and settings lie in the data folder of the Windows user, nothing here touches them.
 use crate::{art, feeds, loader, storage, store::err};
 use serde_json::Value;
 use std::fs;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -13,7 +12,8 @@ use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryp
 
 pub const REPO: &str = "bimonator/vapor";
 const MAX: usize = 200 << 20;
-const NO_WINDOW: u32 = 0x0800_0000;
+/// The same name in every release, so the README can link to the newest one.
+const SETUP: &str = "Vapor-Setup.exe";
 
 fn parts(version: &str) -> Option<Vec<u32>> {
     version.trim_start_matches('v').split('.').map(|p| p.parse().ok()).collect()
@@ -41,10 +41,9 @@ pub async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
     Ok(latest(&app).await?.and_then(|r| Some(r["tag_name"].as_str()?.trim_start_matches('v').to_string())))
 }
 
-/// Address and SHA-256 of the zip. GitHub works out the checksum itself.
+/// Address and SHA-256 of the installer. GitHub works out the checksum itself.
 fn package(release: &Value) -> Option<(&str, &str)> {
-    let name = format!("Vapor-{}-windows-x64.zip", release["tag_name"].as_str()?.trim_start_matches('v'));
-    let asset = release["assets"].as_array()?.iter().find(|a| a["name"] == name.as_str())?;
+    let asset = release["assets"].as_array()?.iter().find(|a| a["name"] == SETUP)?;
     Some((asset["browser_download_url"].as_str()?, asset["digest"].as_str()?.strip_prefix("sha256:")?))
 }
 
@@ -76,85 +75,29 @@ fn sha256(data: &[u8]) -> Result<String, String> {
     Ok(out.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Next to Vapor.exe, so files change places by renaming. Exists only during an update and until the next start.
-fn workshop(exe: &Path) -> PathBuf {
-    exe.with_file_name(".vapor-update")
+/// Holds the installer during an update and until the next start.
+fn workshop() -> PathBuf {
+    std::env::temp_dir().join("vapor-update")
 }
 
-/// Every file below `dir`, relative to it.
-fn files(dir: &Path, sub: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    for entry in fs::read_dir(dir.join(sub))? {
-        let entry = entry?;
-        let path = sub.join(entry.file_name());
-        if entry.file_type()?.is_dir() { files(dir, &path, out)? } else { out.push(path) }
+/// The installer waits until this Vapor has closed, puts the new one into the same folder and starts it. If it fails, it starts the old one.
+fn hand_over(setup: &[u8], sum: &str, shop: &Path, exe: &Path) -> Result<(), String> {
+    if !sha256(setup)?.eq_ignore_ascii_case(sum) {
+        return Err("Der Download ist beschädigt. Bitte noch einmal versuchen".into());
     }
+    if shop.exists() {
+        fs::remove_dir_all(shop).map_err(err)?;
+    }
+    // A fresh folder, so nothing foreign lies next to the installer when it starts.
+    fs::create_dir(shop).map_err(err)?;
+    let file = shop.join(SETUP);
+    fs::write(&file, setup).map_err(err)?;
+    let dir = exe.parent().ok_or("Kein Ordner")?;
+    Command::new(file).arg("/SILENT").arg(format!("/DIR={}", dir.display())).spawn().map_err(err)?;
     Ok(())
 }
 
-/// Puts the files of `new` next to `exe`, what was there goes to `old`. Windows lets a running program be renamed, only not overwritten.
-/// All or nothing: if one file does not work, the others go back.
-fn exchange(exe: &Path, new: &Path, old: &Path) -> Result<(), String> {
-    let mut list = Vec::new();
-    files(new, Path::new(""), &mut list).map_err(err)?;
-    let program = Path::new("Vapor.exe");
-    if !list.iter().any(|f| f == program) {
-        return Err("Im Download fehlt Vapor.exe".into());
-    }
-    // The program last: until then the old one still starts.
-    list.sort_by_key(|f| f == program);
-    // It keeps the name it has here, so shortcuts and the autostart still find it.
-    let place = |file: &Path| if file == program { exe.to_path_buf() } else { exe.with_file_name(file) };
-    let mut done: Vec<(&PathBuf, bool)> = Vec::new();
-    let mut swap = || -> std::io::Result<()> {
-        for file in &list {
-            let (to, aside) = (place(file), old.join(file));
-            for path in [&to, &aside] {
-                fs::create_dir_all(path.parent().unwrap_or(path))?;
-            }
-            let had = to.exists();
-            if had {
-                fs::rename(&to, &aside)?;
-            }
-            done.push((file, had));
-            fs::rename(new.join(file), &to)?;
-        }
-        Ok(())
-    };
-    swap().map_err(|e| {
-        for (file, had) in done.iter().rev() {
-            let _ = fs::rename(place(file), new.join(file));
-            if *had {
-                let _ = fs::rename(old.join(file), place(file));
-            }
-        }
-        format!("Vapor ließ sich nicht austauschen: {e}")
-    })
-}
-
-fn unpack_and_exchange(zip: &[u8], sum: &str, exe: &Path) -> Result<(), String> {
-    if !sha256(zip)?.eq_ignore_ascii_case(sum) {
-        return Err("Der Download ist beschädigt. Bitte noch einmal versuchen".into());
-    }
-    let shop = workshop(exe);
-    if shop.exists() {
-        fs::remove_dir_all(&shop).map_err(err)?;
-    }
-    let run = || {
-        fs::create_dir(&shop).and_then(|()| fs::write(shop.join("new.zip"), zip)).map_err(|e| format!("Vapor darf in seinen Ordner nicht schreiben: {e}"))?;
-        // Part of Windows since 10. Relative names, it takes "C:" for a computer in some places.
-        let tar = PathBuf::from(std::env::var_os("SystemRoot").ok_or("SystemRoot")?).join(r"System32\tar.exe");
-        let out = Command::new(tar).args(["-xf", "new.zip"]).current_dir(&shop).creation_flags(NO_WINDOW).output().map_err(err)?;
-        if !out.status.success() {
-            return Err(format!("Das Update ließ sich nicht entpacken: {}", String::from_utf8_lossy(&out.stderr).trim()));
-        }
-        exchange(exe, &shop.join("Vapor"), &shop.join("old"))
-    };
-    run().inspect_err(|_| {
-        let _ = fs::remove_dir_all(&shop);
-    })
-}
-
-/// Loads the latest version, checks it, puts it in place and starts it.
+/// Loads the installer of the latest version, checks it, starts it and makes room for it.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
     static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -173,26 +116,21 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || free(&handle)).await.map_err(err)??;
     let release = latest(&app).await?.ok_or("Vapor ist aktuell")?;
     let (url, sum) = package(&release).ok_or("Diese Version lässt sich nur von Hand laden")?;
-    let (zip, sum) = (fetch(&app, url).await?, sum.to_string());
+    let (setup, sum) = (fetch(&app, url).await?, sum.to_string());
     let handle = app.clone();
     let work = move || {
         // The download takes a while, a game may be running by now.
         free(&handle)?;
-        unpack_and_exchange(&zip, &sum, &std::env::current_exe().map_err(err)?)
+        hand_over(&setup, &sum, &workshop(), &std::env::current_exe().map_err(err)?)
     };
     tauri::async_runtime::spawn_blocking(work).await.map_err(err)??;
-    app.request_restart();
+    app.exit(0);
     Ok(())
 }
 
-/// This is the first start after an update.
-pub fn just_updated() -> bool {
-    std::env::current_exe().is_ok_and(|exe| workshop(&exe).exists())
-}
-
-/// Removes the old version. It may still be closing.
+/// Removes the installer after an update. It may still be closing.
 pub fn tidy() {
-    let Ok(shop) = std::env::current_exe().map(|exe| workshop(&exe)) else { return };
+    let shop = workshop();
     for _ in 0..20 {
         if !shop.exists() || fs::remove_dir_all(&shop).is_ok() {
             return;
@@ -217,45 +155,15 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_zip_and_checks_it() {
+    fn finds_the_installer_and_checks_it() {
         let release = serde_json::json!({ "tag_name": "v1.2.3", "assets": [
-            { "name": "Vapor-1.2.3-windows-x64.zip.sha256", "browser_download_url": "https://x/sum", "digest": "sha256:00" },
-            { "name": "Vapor-1.2.3-windows-x64.zip", "browser_download_url": "https://x/zip", "digest": "sha256:ab" },
+            { "name": "README.md", "browser_download_url": "https://x/readme", "digest": "sha256:00" },
+            { "name": "Vapor-Setup.exe", "browser_download_url": "https://x/setup", "digest": "sha256:ab" },
         ] });
-        assert_eq!(package(&release), Some(("https://x/zip", "ab")));
-        assert_eq!(package(&serde_json::json!({ "tag_name": "v1.2.3", "assets": [{ "name": "Vapor-1.2.3-windows-x64.zip", "digest": null }] })), None);
+        assert_eq!(package(&release), Some(("https://x/setup", "ab")));
+        assert_eq!(package(&serde_json::json!({ "tag_name": "v1.2.3", "assets": [{ "name": "Vapor-Setup.exe", "digest": null }] })), None);
         assert_eq!(sha256(b"abc").unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-        let exe = std::env::temp_dir().join("gl-test-nowhere").join("Vapor.exe");
-        assert!(unpack_and_exchange(b"abc", "00", &exe).unwrap_err().contains("beschädigt") && !workshop(&exe).exists());
-    }
-
-    #[test]
-    fn exchanges_all_files_or_none() {
-        let base = std::env::temp_dir().join(format!("gl-test-update-{}", crate::store::now()));
-        let (exe, new, old) = (base.join("app").join("Mein Vapor.exe"), base.join("new"), base.join("old"));
-        let fill = |tag: &str| {
-            for (file, text) in [("Vapor.exe", "exe"), ("tool.exe", "tool"), (r"licenses\a.txt", "text")] {
-                let path = new.join(file);
-                fs::create_dir_all(path.parent().unwrap()).unwrap();
-                fs::write(path, format!("{text} {tag}")).unwrap();
-            }
-        };
-        let read = |file: &str| fs::read_to_string(exe.with_file_name(file)).unwrap_or_default();
-        fs::create_dir_all(exe.parent().unwrap()).unwrap();
-        for (file, text) in [("Mein Vapor.exe", "exe 1"), ("tool.exe", "tool 1"), ("mine.txt", "mine")] {
-            fs::write(exe.with_file_name(file), text).unwrap();
-        }
-        fill("2");
-        exchange(&exe, &new, &old).unwrap();
-        assert_eq!([read("Mein Vapor.exe"), read("tool.exe"), read(r"licenses\a.txt"), read("mine.txt"), read("Vapor.exe")], ["exe 2", "tool 2", "text 2", "mine", ""]);
-
-        // The program is held open so that it cannot be renamed: everything goes back.
-        fill("3");
-        fs::remove_dir_all(&old).unwrap();
-        let held = { use std::os::windows::fs::OpenOptionsExt; fs::OpenOptions::new().read(true).share_mode(1).open(&exe).unwrap() };
-        assert!(exchange(&exe, &new, &old).is_err());
-        drop(held);
-        assert_eq!([read("Mein Vapor.exe"), read("tool.exe"), read(r"licenses\a.txt")], ["exe 2", "tool 2", "text 2"]);
-        fs::remove_dir_all(base).unwrap();
+        let shop = std::env::temp_dir().join("gl-test-nowhere");
+        assert!(hand_over(b"abc", "00", &shop, Path::new(r"C:\x\Vapor.exe")).unwrap_err().contains("beschädigt") && !shop.exists());
     }
 }

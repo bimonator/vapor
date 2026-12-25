@@ -1,4 +1,4 @@
-//! Installs, updates, starts and removes games from Epic and GOG with legendary.exe and gogdl.exe beside Vapor (both open source, GPL-3.0).
+//! Installs, updates, starts and removes games from Epic and GOG with legendary.exe and gogdl.exe from the folder tools (both open source, GPL-3.0).
 //! They get the sign-in only while they run: it is written to a file for them and deleted afterwards.
 use crate::accounts::{self, Shop};
 use crate::storage;
@@ -24,7 +24,7 @@ pub const MARK: &str = ".vapor";
 
 fn tool(shop: Shop) -> Result<PathBuf, String> {
     let name = if shop == Shop::Epic { "legendary.exe" } else { "gogdl.exe" };
-    let file = std::env::current_exe().map_err(err)?.with_file_name(name);
+    let file = std::env::current_exe().map_err(err)?.with_file_name("tools").join(name);
     if file.is_file() { Ok(file) } else { Err(format!("{name} fehlt neben Vapor")) }
 }
 

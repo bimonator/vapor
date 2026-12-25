@@ -1,6 +1,6 @@
 # Third-party software
 
-These programs ship unchanged next to `Vapor.exe`. Vapor starts them as separate programs.
+These programs ship unchanged with Vapor, the first three in its folder `tools`. Vapor starts them as separate programs.
 
 | File | Program | License | Source |
 |---|---|---|---|
@@ -17,4 +17,4 @@ SHA-256, the same as on GitHub:
 
 Not included, installed by the user if wanted: HidHide (MIT) and usbip-win2 (BSD-2-Clause) for the controller translation.
 
-The Rust libraries are listed in `Cargo.lock`. All of them have free licenses (MIT, Apache-2.0, BSD, Zlib, Unicode, MPL-2.0), their texts are in the `licenses` folder of the download.
+The Rust libraries are listed in `Cargo.lock`. All of them have free licenses (MIT, Apache-2.0, BSD, Zlib, Unicode, MPL-2.0), their texts are in the `licenses` folder of the installed Vapor.

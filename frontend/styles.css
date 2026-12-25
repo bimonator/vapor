@@ -46,14 +46,14 @@ strong, b { font-weight: 500; }
 @keyframes turn { to { rotate: 360deg; } }
 :is(button, summary):is(:hover, :focus-visible):not(:disabled) > :is(svg, .icon), .select:hover svg, .search:focus-within svg { animation: gesture .55s var(--ease); }
 #backBtn, #fanPrev { --gx: -3px; } #fwdBtn, #fanNext { --gx: 3px; }
-.select, #filterBtn, .play.more { --gy: 3px; }
+.select, #filterBtn, #feedFilterBtn { --gy: 3px; }
 .group:not(.closed) { --gy: 2px; } .group.closed { --gx: 2px; }
 .home { --gs: 1.12; } #filterClear, #gearBtn { --gr: 45deg; }
 .search { --gr: -12deg; --gs: 1.1; }
 .row-game { --gy: -2px; }
 #favBtn { --gs: 1.2; } #storeBtn { --gy: -3px; }
 .dots, #dotsBtn { --gs: 1.2 1; }
-.play { --gx: 4px; } .install { --gy: 3px; }
+.play { --gx: 4px; } .play.more { --gx: 0; --gr: 45deg; } .install { --gy: 3px; }
 #feedRefresh:is(:hover, :focus-visible) > svg { animation: turn .8s var(--ease); }
 /* the plus leans over by a quarter and stays there, the buttons of the window keep still */
 :is(#addBtn, #catNew, .win) > svg { animation: none !important; }
@@ -137,9 +137,13 @@ nav::before { bottom: 8px; height: 4px; margin: 0 12px; background: var(--accent
 .menu-cats { max-height: 180px; overflow-y: auto; }
 
 /* filters */
-#filterMenu { position-area: right span-bottom; margin: 0 0 0 52px; width: 432px; max-height: calc(100vh - 160px); padding: 16px; overflow-y: auto; }
-#filterMenu h3 { margin: 16px 0 8px; }
-#filterMenu h3:first-child { margin-top: 0; }
+:is(#filterMenu, #feedFilter) { width: 432px; max-height: calc(100vh - 160px); padding: 16px; overflow-y: auto; }
+#filterMenu { position-area: right span-bottom; margin: 0 0 0 52px; }
+:is(#filterMenu, #feedFilter) h3 { margin: 16px 0 8px; }
+:is(#filterMenu, #feedFilter) h3:first-child { margin-top: 0; }
+#feedFilter > small { margin-top: 8px; padding: 0; }
+#feedFilter input { width: 100%; height: 36px; margin-bottom: 8px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); }
+#watchHits:not(:empty) { margin-bottom: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip, dialog .chip { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--edge); color: var(--soft); font-size: 14px; }
 .chip:hover, dialog .chip:hover { color: var(--text); }
@@ -147,10 +151,12 @@ nav::before { bottom: 8px; height: 4px; margin: 0 12px; background: var(--accent
 .chip small { font-variant-numeric: tabular-nums; }
 .chip[aria-pressed="true"] small { color: inherit; }
 .filterbar { position: relative; display: flex; gap: 4px; padding-right: 40px; }
-#filterBtn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
-#filterBtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#filterBtn svg { color: var(--muted); }
-#filterBtn.on { border-color: var(--accent); }
+#filterBtn { flex: 1; }
+:is(#filterBtn, #feedFilterBtn) { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
+#feedFilterBtn { max-width: 280px; }
+:is(#filterBtn, #feedFilterBtn) span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#filterBtn, #feedFilterBtn) svg { color: var(--muted); }
+:is(#filterBtn, #feedFilterBtn).on { border-color: var(--accent); }
 
 /* sidebar */
 .layout { position: relative; flex: 1; display: flex; min-height: 0; }
@@ -396,6 +402,24 @@ main:has(#home:not([hidden])) #backdrop {
 .badges { display: flex; flex-wrap: wrap; gap: 8px; }
 .badges img, .badges span { width: 32px; height: 32px; }
 .badges span { display: grid; place-items: center; background: var(--raised); font-size: 12px; }
+/* how full the drive is, storage.js: the part under the pointer grows */
+.drive { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; font-variant-numeric: tabular-nums;
+  [data-part="games"] { --fill: var(--accent); } [data-part="frees"] { --fill: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); }
+  [data-part="programs"] { --fill: var(--soft); } [data-part="rest"] { --fill: color-mix(in oklab, var(--muted) 55%, var(--panel)); } [data-part="free"] { --fill: var(--deep); } }
+.drive-head { display: flex; justify-content: space-between; gap: 12px; }
+.drive-head span { color: var(--soft); }
+.drive-bar { display: flex; gap: 2px; height: 32px; }
+.drive-bar i { flex: var(--share) 1 0; min-width: 4px; display: grid; align-items: center; }
+.drive-bar i::before { content: ""; height: 12px; background: var(--fill); transition: height .28s var(--ease); }
+.drive-bar i.on::before { height: 28px; }
+.drive ul { list-style: none; }
+.drive li { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--soft); transition: color .15s; }
+.drive li::before { content: ""; width: 8px; height: 8px; background: var(--fill); outline: 1px solid var(--edge); }
+.drive li.on { color: var(--text); }
+.drive li b { margin-left: auto; }
+.drive > small { min-height: 48px; }
+#driveBars .drive > small { min-height: 20px; }
+#driveBars { display: flex; flex-direction: column; gap: 12px; padding: 12px 0; }
 .choice-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .choice-row button { height: 36px; background-color: var(--raised); font: 600 14px/1 var(--display); }
 .panel > button, .panel .row button, .news button { align-self: flex-start; height: 32px; padding: 0 16px; background-color: var(--raised); font: 600 14px/1 var(--display); }
@@ -436,11 +460,12 @@ dd { overflow-wrap: anywhere; user-select: text; }
 .panel .shop { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--edge); }
 #achList input { width: 20px; height: 20px; margin-left: auto; flex: none; accent-color: var(--accent); }
 
-/* a new free game, one line above the library */
-#breaking { display: flex; align-items: center; gap: 16px; padding: 12px; margin-bottom: 24px; background: color-mix(in oklab, var(--panel) 72%, transparent); border: 1px solid var(--line); }
+/* a new free game or something found on this PC, one line above the library */
+:is(#breaking, #found) { display: flex; align-items: center; gap: 16px; padding: 12px; margin-bottom: 24px; background: color-mix(in oklab, var(--panel) 72%, transparent); border: 1px solid var(--line); }
 #breaking .shot { width: 112px; height: 64px; }
-#breaking .words { flex: 1; min-width: 0; }
-#breaking .ghost { height: 36px; padding: 0 16px; font-size: 14px; }
+:is(#breaking, #found) .words { flex: 1; min-width: 0; }
+#found small { overflow-wrap: anywhere; }
+:is(#breaking, #found) .ghost { height: 36px; padding: 0 16px; font-size: 14px; }
 
 /* news on the game page */
 .featured { --wide: min(320px, 44cqw); }
@@ -459,7 +484,6 @@ dd { overflow-wrap: anywhere; user-select: text; }
 /* news page */
 .page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .page-head h1 { margin-right: 12px; }
-.page-head .select { width: 200px; }
 /* the same marker as in the title bar */
 .segments { display: flex; }
 .segments::before { bottom: 0; height: 4px; margin: 0 12px; background: var(--accent); }
@@ -533,15 +557,15 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 /* What deletes stands apart from what is clicked often. */
 .row.end > :is(.hold, #dropYes) { margin-right: auto; }
 .switch .row > .hold { margin-right: 16px; }
-#emuList .hold { margin-left: 16px; }
+:is(#emuList, #emuFound ul) .hold { margin-left: 16px; }
 .setting > #removedList { max-height: 304px; overflow-y: auto; }
 ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #results button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
-#achList li, #emuList li { background: var(--bg); padding: 8px; }
+#achList li, :is(#emuList, #emuFound ul) li { background: var(--bg); padding: 8px; }
 #achList .locked strong { color: var(--muted); }
-#emuList li { display: flex; align-items: center; gap: 8px; padding-left: 12px; }
-#emuList span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#emuList small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#emuList, #emuFound ul) li { display: flex; align-items: center; gap: 8px; padding-left: 12px; }
+:is(#emuList, #emuFound ul) span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+:is(#emuList, #emuFound ul) small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ticks for several games at once */
 #catGames { max-height: 320px; overflow-y: auto; background: var(--bg); padding: 4px; }
@@ -570,7 +594,7 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #dealer.dealing .eyes { animation: dealing .26s ease-in-out infinite alternate; }
 @keyframes dealing { from { translate: -6px 4px; } to { translate: 6px 4px; } }
 #deckRow { display: flex; align-items: center; gap: 56px; }
-#deck { position: relative; width: clamp(136px, 26cqh, 280px); aspect-ratio: 2 / 3; cursor: grab; touch-action: pan-y; }
+#deck { position: relative; width: clamp(136px, min(31.2cqh, (100cqh - 400px) / 1.5), 336px); aspect-ratio: 2 / 3; cursor: grab; touch-action: pan-y; }
 #deck:active { cursor: grabbing; }
 .deck-card { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--raised); border: 1px solid var(--line); transition: transform .3s var(--ease); }
 .deck-card.held { transition: none; }
@@ -587,7 +611,9 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #tips button { height: 28px; padding: 0 12px; color: var(--soft); }
 #tips .next { background: var(--accent); color: var(--on-accent); }
 
-/* settings page */
+/* settings page: behind it the library, far out of focus. Painted tiny (settings.js) and blown up, that costs next to nothing. */
+#haze { position: sticky; top: 0; height: 100cqh; margin-bottom: -100cqh; overflow: hidden; pointer-events: none; }
+#haze canvas { width: 100%; height: 100%; scale: 1.08; filter: blur(20px); opacity: .38; }
 #keyState { display: flex; align-items: center; gap: 8px; --state: var(--muted); }
 #keyState::before { content: ""; flex: none; width: 8px; height: 8px; background: var(--state); }
 #keyState.ok { --state: var(--good); }
@@ -597,10 +623,12 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #keyGuide ol { display: flex; flex-direction: column; gap: 8px; padding: 0 0 16px 24px; }
 #keyGuide li::marker { color: var(--accent); font-weight: 500; }
 #keyPage { margin-right: 4px; }
-#settingsPage { max-width: 960px; margin: 0 auto; padding: 32px 32px 64px; }
+#settingsPage { max-width: 1040px; margin: 0 auto; padding: 32px 32px 64px; }
 #settingsPage h1 { margin-bottom: 24px; }
-.setting { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 24px; margin-bottom: 16px; }
-.setting h2 { font-size: 22px; line-height: 24px; margin: 0; padding-top: 18px; }
+/* every part is a box of its own with its name in it, what can be set lies one step higher */
+.setting { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 16px; margin-bottom: 16px; padding: 12px 12px 12px 20px; background: color-mix(in oklab, var(--deep) 86%, transparent); border: 1px solid var(--edge); border-radius: 2px; }
+.setting h2 { display: flex; gap: 12px; font-size: 22px; line-height: 24px; margin: 0; padding-top: 18px; }
+.setting h2::before { content: ""; flex: none; width: 4px; height: 20px; margin-top: 2px; background: var(--accent); }
 .setting > :is(div, form) { display: flex; flex-direction: column; gap: 0 !important; padding: 0 20px; background: var(--panel); border-radius: 2px; }
 .setting > :is(div, form) > * + * { border-top: 1px solid var(--line); }
 .setting small { font-size: 13px; line-height: 20px; color: var(--soft); }

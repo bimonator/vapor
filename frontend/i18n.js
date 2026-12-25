@@ -41,7 +41,7 @@ const EN = {
   'Minimieren': 'Minimise', 'Maximieren': 'Maximise', 'Verkleinern': 'Restore', 'Schließen': 'Close', 'Spiel hinzufügen': 'Add game',
   'Emulatoren': 'Emulators', 'Bibliotheken neu einlesen': 'Scan libraries again', 'Beenden': 'Quit', 'Alle Spiele': 'All games',
   'Filter löschen': 'Clear filters', 'Suchen': 'Search', 'Spiele suchen': 'Search games', 'Neue Kategorie': 'New category',
-  'Genres und Launcher': 'Genres and launchers', 'Eigene Spiele': 'My own games', 'PC-Ports': 'PC ports', 'Favoriten': 'Favourites',
+  'Genres und Launcher': 'Genres and launchers', 'Eigene Spiele': 'My own games', 'Favoriten': 'Favourites',
   'Installiert': 'Installed', 'Nicht installiert': 'Not installed', '{} von {}': '{} of {}', '{}, nicht installiert': '{}, not installed',
   '{} Spiele': '{} games', '{} Spielen installiert': '{} games installed', 'Kategorie {} bearbeiten': 'Edit category {}', 'Bearbeiten': 'Edit',
   'Mehr zu {}': 'More about {}', 'Mehr': 'More', '{} installieren': 'Install {}', 'Installieren': 'Install', 'Lädt {} %': 'Loading {}%',
@@ -49,12 +49,12 @@ const EN = {
   'Spielen': 'Play', 'Entpacken': 'Unpack', 'Spielseite': 'Game page', 'Vorheriges Spiel': 'Previous game', 'Nächstes Spiel': 'Next game',
   'Sortierung': 'Sort by', 'Alphabetisch': 'Alphabetical', 'Zuletzt gespielt': 'Last played', 'Spielzeit': 'Play time',
   'Kein Spiel passt zu Suche und Filter.': 'No game matches the search and filters.',
-  'Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Bei Epic und GOG meldest du dich in den Einstellungen unter „Konten“ an. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster.':
-    'No games yet. Installed launchers are read at the start. For Epic and GOG, sign in under “Accounts” in the settings. Add your own games with “Add game” or drag the .exe into the window.',
+  'Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Bei Epic und GOG meldest du dich in den Einstellungen unter „Konten“ an. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster. Emulatoren und Recomps richtest du im Menü oben links ein.':
+    'No games yet. Installed launchers are read at the start. For Epic and GOG, sign in under “Accounts” in the settings. Add your own games with “Add game” or drag the .exe into the window. Set up emulators and recomps in the menu at the top left.',
   '{} Spiele importiert.': '{} games imported.', 'Lese Bibliotheken …': 'Reading libraries …', 'Programm': 'Program',
   'Vapor lädt Version {} und startet dann neu. Bibliothek und Einstellungen bleiben': 'Vapor is getting version {} and then restarts. Your library and settings stay', 'Vapor ist jetzt auf Version {}': 'Vapor is now on version {}', 'Lädt Version {} und startet Vapor neu': 'Gets version {} and restarts Vapor',
-  '{}. Stattdessen die Seite mit dem Download öffnen?': '{}. Open the download page instead?', 'Vapor ließ sich nicht austauschen: {}': 'Vapor could not be replaced: {}', 'Im Download fehlt Vapor.exe': 'Vapor.exe is missing in the download', 'Der Download ist beschädigt. Bitte noch einmal versuchen': 'The download is damaged. Please try again',
-  'Vapor darf in seinen Ordner nicht schreiben: {}': 'Vapor may not write to its own folder: {}', 'Das Update ließ sich nicht entpacken: {}': 'The update could not be unpacked: {}', 'Das Update läuft schon': 'The update is already running', 'Diese Version lässt sich nur von Hand laden': 'This version can only be downloaded by hand',
+  '{}. Stattdessen die Seite mit dem Download öffnen?': '{}. Open the download page instead?', 'Der Download ist beschädigt. Bitte noch einmal versuchen': 'The download is damaged. Please try again',
+  'Das Update läuft schon': 'The update is already running', 'Diese Version lässt sich nur von Hand laden': 'This version can only be downloaded by hand',
   'Vapor lädt noch ein Spiel. Bitte danach aktualisieren': 'Vapor is still loading a game. Please update after that', 'Vapor arbeitet gerade an deinen Spielen. Bitte danach aktualisieren': 'Vapor is working on your games right now. Please update after that', 'Es läuft gerade ein Spiel. Bitte danach aktualisieren': 'A game is running. Please update after that',
   'Vapor ist aktuell': 'Vapor is up to date', 'Suche nach Update …': 'Looking for an update …', '{} laden': 'Get {}', 'Version {} ist da': 'Version {} is out',
   '{}, Spielseite öffnen': '{}, open game page', '{} gespielt': '{} played', 'Noch nicht gespielt': 'Not played yet', 'zuletzt {}': 'last on {}', '{} Minuten': '{} minutes', '{} Stunden': '{} hours',
@@ -66,8 +66,8 @@ const EN = {
   'Pfad kopiert': 'Path copied', 'Mod-Ordner öffnen': 'Open mod folder', 'Mod-Ordner ändern': 'Change mod folder', 'Mod-Ordner festlegen': 'Set mod folder',
   'Kategorien': 'Categories', 'Eigenschaften': 'Properties', 'Kategorie löschen': 'Delete category', 'Abbrechen': 'Cancel', 'Speichern': 'Save',
   // news page
-  'Ansicht': 'View', 'Alles': 'Everything', 'Meldungen': 'Articles', 'Angebote': 'Deals', 'Quelle filtern': 'Filter by source', 'Neu laden': 'Reload',
-  'Alle Quellen': 'All sources', 'Gerade kostenlos': 'Free right now', 'Kostenlos': 'Free', 'bis {}': 'until {}', '−{} %': '−{}%',
+  'Ansicht': 'View', 'Alles': 'Everything', 'Meldungen': 'Articles', 'Angebote': 'Deals', 'Neu laden': 'Reload',
+  'Gerade kostenlos': 'Free right now', 'Kostenlos': 'Free', 'bis {}': 'until {}', '−{} %': '−{}%',
   'Hier gibt es gerade nichts.': 'Nothing here right now.', 'Nicht erreichbar: {}': 'Not reachable: {}',
   // what to play
   'Was zock ich heute': 'What to play today',
@@ -131,7 +131,7 @@ const EN = {
   // emulators
   'Emulator und Spieleordner einmal wählen, danach findet Vapor die Spiele selbst. Spiele, BIOS und Schlüssel bringst du mit.': 'Choose the emulator and game folder once, then Vapor finds the games itself. You bring the games, BIOS and keys.',
   'Emulator einrichten': 'Set up emulator', 'Auswählen': 'Choose', 'Startbefehl, {rom} steht für die Spieldatei': 'Launch command, {rom} stands for the game file', 'Speichern und suchen': 'Save and search',
-  'PC-Port': 'PC port', 'Selbst kompilierte Spiele, die ohne Emulator laufen.': 'Games you compiled yourself that run without an emulator.', '.exe hinzufügen': 'Add .exe', 'Ordner neu durchsuchen': 'Search folders again',
+  '.exe hinzufügen': 'Add .exe', 'Ordner neu durchsuchen': 'Search folders again',
   '{} ändern': 'Change {}', '{} übernommen.': '{} applied.', 'Emulator entfernt': 'Emulator removed', 'Entfernen': 'Remove', 'Die Einträge verschwinden aus der Bibliothek. Die Spieldateien bleiben.': 'The entries disappear from the library. The game files stay.', '1 Spiel': '1 game',
   '1 neues Spiel gefunden.': '1 new game found.', '{} neue Spiele gefunden.': '{} new games found.', 'Keine neuen Spiele gefunden.': 'No new games found.', 'Anderer Emulator': 'Other emulator', 'Bitte Programm und Spieleordner auswählen': 'Please choose a program and a game folder', 'Suche Spiele …': 'Searching for games …',
   // storage
@@ -201,6 +201,13 @@ const EN = {
   'Zu wenig Platz auf {}: {} GB nötig, {} GB frei': 'Not enough space on {}: {} GB needed, {} GB free', '{} Das Spiel liegt in {}: {}': '{} The game is in {}: {}', '{} Der Spielordner heißt jetzt {}: {}': '{} The game folder is now called {}: {}', '{} {} fehlt, Kopie: {}: {}': '{} {} is missing, copy: {}: {}',
   '{} gibt es schon': '{} already exists', '{} nicht gefunden': '{} not found', '{} nicht gefunden. Ist die Platte angeschlossen?': '{} not found. Is the drive connected?',
   'Packe': 'Packing', 'Entpacke': 'Unpacking', 'Kopiere': 'Copying', 'Prüfe': 'Checking', 'Mache kleiner': 'Making it smaller', 'Stelle volle Größe her': 'Restoring full size',
+  // 0.6.0: drive bar, news filter, finds on this PC
+  'Einrichten': 'Set up', 'Hinzufügen': 'Add', '{} von {} frei': '{} of {} free', 'Spiele in Vapor': 'Games in Vapor', 'Wird beim Verkleinern frei': 'Freed by making it smaller', 'Programme': 'Programs', 'Alles andere': 'Everything else', 'Frei': 'Free',
+  'Nach dem Verkleinern wären {} frei': '{} would be free after making it smaller', '{} Spiele, am größten: {}': '{} games, the largest: {}', 'Installierte Programme, ohne die Spiele in Vapor': 'Installed programs, without the games in Vapor', 'Eigene Dateien, Windows und Spiele, die Vapor nicht kennt': 'Your files, Windows and games Vapor does not know', '{} % vom Laufwerk': '{}% of the drive',
+  'Quellen': 'Sources', 'Filter': 'Filter', 'Meldungen über KI': 'News about AI', 'ohne KI': 'no AI', 'Magazine sind hier nur dabei, wenn sie von KI geschriebene Artikel öffentlich ausschließen': 'Magazines are only listed here if they publicly rule out articles written by AI',
+  'Preis im Blick': 'Watch a price', 'Spiel suchen': 'Search for a game', 'Vapor sagt über der Bibliothek Bescheid, sobald es bei Steam im Angebot ist': 'Vapor tells you above the library as soon as it is on sale at Steam', '{} nicht mehr beobachten': 'Stop watching {}', 'Nichts gefunden': 'Nothing found', 'Von dir beobachtet': 'Watched by you', '{} ist gerade im Angebot': '{} is on sale right now',
+  'Key-Händler, nicht vom Hersteller': 'Key resellers, not the makers', 'Emulatoren und Recomps': 'Emulators and recomps', 'Vapor findet sie auf deinem PC meist von selbst': 'Vapor usually finds them on your PC by itself', 'Auf deinem PC gefunden': 'Found on your PC', '{} auf deinem PC gefunden': '{} found on your PC',
+  'PC-Port oder Recomp': 'PC port or recomp', 'PC-Ports und Recomps': 'PC ports and recomps', 'Konsolenspiele, die als Windows-Programm neu gebaut wurden, zum Beispiel mit AnyPS5. Sie laufen ohne Emulator.': 'Console games rebuilt as Windows programs, for example with AnyPS5. They run without an emulator.',
 };
 
 /** t`${n} Spiele`: the text in the chosen language. */

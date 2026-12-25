@@ -1,4 +1,5 @@
 //! The user's own game folder: whatever lies in it as a folder of its own joins the library by itself.
+use crate::discover;
 use crate::loader;
 use crate::launchers::main_exe;
 use crate::storage;
@@ -115,7 +116,10 @@ fn fresh(own: &Own, games: &[Game], settled: impl Fn(&Path) -> bool) -> Vec<Game
                 return None;
             }
             let name = clean_name(&dir.file_name()?.to_string_lossy());
-            Some(Game { source: "manual".into(), name, path: find_exe(&dir)?, dir: text, ..Game::default() })
+            let path = find_exe(&dir)?;
+            let port = discover::port(Path::new(&path));
+            let system = if port.is_some() { "port".into() } else { String::new() };
+            Some(Game { source: "manual".into(), name: port.unwrap_or(name), path, dir: text, system, ..Game::default() })
         })
         .collect()
 }

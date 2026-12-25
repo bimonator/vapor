@@ -151,6 +151,26 @@ struct Shop {
     url: String,
 }
 
+#[derive(Serialize)]
+pub struct Sale {
+    id: u64,
+    price: String,
+    base: String,
+    percent: u64,
+}
+
+/// What the games cost at Steam today that the user keeps an eye on.
+#[tauri::command]
+pub async fn sales(mut ids: Vec<u64>, lang: String, country: String) -> Result<Vec<Sale>, String> {
+    ids.truncate(50);
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let show = |cents, p: &Price| money(cents, &p.currency, lang == "de");
+    let found = prices(&ids, &country_code(&country)).await?;
+    Ok(found.into_iter().map(|(id, p)| Sale { id, price: show(p.cents, &p), base: show(p.base, &p), percent: p.percent }).collect())
+}
+
 /// The installed game with the most players on Steam in the last 24 hours, and how many.
 #[tauri::command]
 pub fn daily(app: AppHandle) -> Result<Option<(String, u64)>, String> {

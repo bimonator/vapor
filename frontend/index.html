@@ -77,7 +77,7 @@
   </header>
   <div popover id="mLauncher" class="popup">
     <button id="menuAdd">Spiel hinzufügen</button>
-    <button id="menuEmus">Emulatoren</button>
+    <button id="menuEmus">Emulatoren und Recomps</button>
     <button id="menuImport">Bibliotheken neu einlesen</button>
     <button id="settingsBtn">Einstellungen</button>
     <button id="exitBtn">Beenden</button>
@@ -88,10 +88,26 @@
     <button data-shop="https://store.epicgames.com/">Epic Games<small>Browser</small></button>
     <button data-shop="https://www.gog.com/">GOG<small>Browser</small></button>
     <button data-shop="https://store.playstation.com/">PlayStation Store<small>Browser</small></button>
+    <hr>
+    <small>Key-Händler, nicht vom Hersteller</small>
+    <button data-shop="https://www.instant-gaming.com/">Instant Gaming<small>Browser</small></button>
+    <button data-shop="https://www.eneba.com/">Eneba<small>Browser</small></button>
   </div>
 
   <div popover id="filterMenu" class="popup"></div>
   <div popover id="gameMenu" class="popup"></div>
+  <div popover id="feedFilter" class="popup">
+    <h3>Quellen</h3>
+    <div id="feedSources" class="chips"></div>
+    <h3>Ausblenden</h3>
+    <div class="chips"><button type="button" id="feedNoAi" class="chip">Meldungen über KI</button></div>
+    <small>Magazine sind hier nur dabei, wenn sie von KI geschriebene Artikel öffentlich ausschließen</small>
+    <h3>Preis im Blick</h3>
+    <input id="watchName" type="search" placeholder="Spiel suchen" aria-label="Spiel suchen">
+    <div id="watchHits" class="chips"></div>
+    <div id="watchList" class="chips"></div>
+    <small>Vapor sagt über der Bibliothek Bescheid, sobald es bei Steam im Angebot ist</small>
+  </div>
   <div popover id="installMenu" class="popup"></div>
 
   <div class="layout">
@@ -139,6 +155,7 @@
           </div>
         </div>
         <div id="breaking" role="status" hidden></div>
+        <div id="found" role="status" hidden></div>
         <div class="grid-head">
           <h2 id="allTitle">Alle Spiele</h2>
           <div class="select"><select id="sort" aria-label="Sortierung">
@@ -149,19 +166,19 @@
         </div>
         <div id="grid"></div>
         <p id="noHits" class="muted" hidden>Kein Spiel passt zu Suche und Filter.</p>
-        <p id="empty" class="muted" hidden>Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Bei Epic und GOG meldest du dich in den Einstellungen unter „Konten“ an. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster.</p>
+        <p id="empty" class="muted" hidden>Noch keine Spiele. Installierte Launcher werden beim Start eingelesen. Bei Epic und GOG meldest du dich in den Einstellungen unter „Konten“ an. Eigene Spiele über „Spiel hinzufügen“ oder per Ziehen der .exe ins Fenster. Emulatoren und Recomps richtest du im Menü oben links ein.</p>
       </section>
 
       <section id="newsPage" hidden>
         <div class="page-head">
           <h1>News</h1>
+          <button id="feedFilterBtn" popovertarget="feedFilter"><span>Filter</span><svg><use href="#i-chevron"/></svg></button>
           <div class="segments slider" role="group" aria-label="Ansicht">
             <button data-view="all" aria-pressed="true">Alles</button>
             <button data-view="articles" aria-pressed="false">Meldungen</button>
             <button data-view="offers" aria-pressed="false">Angebote</button>
           </div>
           <div class="grow"></div>
-          <div class="select"><select id="feedSource" aria-label="Quelle filtern"></select><svg><use href="#i-chevron"/></svg></div>
           <button id="feedRefresh" class="square" aria-label="Neu laden" title="Neu laden"><svg><use href="#i-refresh"/></svg></button>
         </div>
         <p id="feedNote" class="muted" role="status"></p>
@@ -192,6 +209,7 @@
         </div>
       </section>
 
+      <div id="haze" aria-hidden="true" hidden><canvas></canvas></div>
       <section id="settingsPage" class="form" hidden>
         <h1>Einstellungen</h1>
         <div class="setting">
@@ -227,8 +245,15 @@
           </div>
         </div>
         <div class="setting">
+          <h2>Emulatoren</h2>
+          <div>
+            <div class="switch"><span>Emulatoren und Recomps<small id="emuCount"></small></span><button id="emuOpen">Einrichten</button></div>
+          </div>
+        </div>
+        <div class="setting">
           <h2>Speicherplatz</h2>
           <div>
+            <div id="driveBars"></div>
             <label class="switch"><span>Spiele automatisch verkleinern<small>Nur wenn es sich lohnt und gerade nichts läuft. Windows speichert die Dateien kleiner, gelöscht wird nichts</small></span><input id="squeezeSwitch" type="checkbox" role="switch"><i></i></label>
             <div class="switch"><span>Alle Spiele jetzt verkleinern<small>Eins nach dem anderen, nur wo es sich lohnt. Startest du ein Spiel, macht Vapor Pause und danach von selbst weiter</small></span><button id="squeezeNow">Starten</button></div>
             <div class="switch" id="savedRow" hidden><span><b id="savedSum"></b><small id="savedPile"></small></span></div>
@@ -381,9 +406,10 @@
 
   <dialog id="emus">
     <div class="body">
-      <h2>Emulatoren</h2>
+      <h2>Emulatoren und Recomps</h2>
       <p class="muted">Emulator und Spieleordner einmal wählen, danach findet Vapor die Spiele selbst. Spiele, BIOS und Schlüssel bringst du mit.</p>
       <ul id="emuList"></ul>
+      <div id="emuFound" hidden><h3>Auf deinem PC gefunden</h3><ul></ul></div>
       <form id="emuForm">
         <h3 id="emuFormTitle">Emulator einrichten</h3>
         <label>Emulator <span class="select"><select id="emuPreset"></select><svg><use href="#i-chevron"/></svg></span></label>
@@ -397,8 +423,8 @@
           <button type="button" id="emuReset" hidden>Abbrechen</button>
         </div>
       </form>
-      <h3>PC-Port</h3>
-      <p class="muted">Selbst kompilierte Spiele, die ohne Emulator laufen.</p>
+      <h3>PC-Port oder Recomp</h3>
+      <p class="muted">Konsolenspiele, die als Windows-Programm neu gebaut wurden, zum Beispiel mit AnyPS5. Sie laufen ohne Emulator.</p>
       <div class="row"><button id="portBtn">.exe hinzufügen</button></div>
       <p id="emuStatus" role="status"></p>
       <div class="row end"><button id="emuScan">Ordner neu durchsuchen</button><button id="emuClose">Schließen</button></div>

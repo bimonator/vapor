@@ -1,4 +1,4 @@
-// Puts together what people download: target/Vapor-<version>-windows-x64.zip and its checksum.
+// Puts together what people download: target/Vapor-Setup.exe. Needs Inno Setup 6 (winget install JRSoftware.InnoSetup).
 // Before: cargo build --release --features tauri/custom-protocol. The three programs and their *-LICENSE.txt lie in Vapor/ (THIRD_PARTY.md says where from).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -16,15 +16,16 @@ const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('h
 const out = 'target/package/Vapor';
 rmSync('target/package', { recursive: true, force: true });
 mkdirSync(join(out, 'licenses'), { recursive: true });
+mkdirSync(join(out, 'tools'));
 cpSync('target/release/game-launcher.exe', join(out, 'Vapor.exe'));
 cpSync('target/release/WebView2Loader.dll', join(out, 'WebView2Loader.dll'));
 for (const [name, sum] of Object.entries(TOOLS)) {
   const file = `Vapor/${name}.exe`;
   if (sha256(file) !== sum) throw new Error(`${file} is not the version named in THIRD_PARTY.md`);
-  cpSync(file, join(out, `${name}.exe`));
+  cpSync(file, join(out, 'tools', `${name}.exe`));
   cpSync(`Vapor/${name === 'viiper' ? 'VIIPER' : name}-LICENSE.txt`, join(out, 'licenses', `${name}.txt`));
 }
-cpSync('docs/start.txt', join(out, 'READ ME FIRST - ZUERST LESEN.txt'));
+cpSync('README.md', join(out, 'README.md'));
 cpSync('LICENSE', join(out, 'licenses/Vapor.txt'));
 cpSync('licenses/WebView2.txt', join(out, 'licenses/WebView2.txt'));
 cpSync('THIRD_PARTY.md', join(out, 'licenses/THIRD_PARTY.md'));
@@ -42,8 +43,6 @@ for (const p of meta.packages.filter(p => p.source && used.has(p.id))) {
 writeFileSync(join(out, 'licenses/Rust libraries.txt'), [...texts].map(([text, names]) => `${names.join(', ')}\n\n${text}\n`).join(`\n${'='.repeat(80)}\n\n`));
 
 const version = meta.packages.find(p => p.name === 'game-launcher').version;
-const zip = `target/Vapor-${version}-windows-x64.zip`;
-if (existsSync(zip)) rmSync(zip);
-execFileSync(join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', zip, '-C', 'target/package', 'Vapor']);
-writeFileSync(`${zip}.sha256`, `${sha256(zip)}  Vapor-${version}-windows-x64.zip\n`);
-console.log(zip, sha256(zip));
+const compiler = [join(process.env.LOCALAPPDATA, 'Programs'), process.env['ProgramFiles(x86)']].map(dir => join(dir, 'Inno Setup 6/ISCC.exe')).find(existsSync);
+if (!compiler) throw new Error('Inno Setup 6 is missing');
+execFileSync(compiler, ['/Qp', `/DVersion=${version}`, 'scripts/setup.iss'], { stdio: 'inherit' });

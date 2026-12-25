@@ -88,18 +88,102 @@ function feedSection(title, className, nodes) {
   return nodes.length ? [el('section', {}, el('h2', { textContent: title }), el('div', { className }, ...nodes))] : [];
 }
 
+// --- filter: chosen sources, no news about AI, games whose price the user watches ---
+
+const feedFilter = { sources: [], noAi: false, ...JSON.parse(localStorage.getItem('feedFilter') ?? '{}') };
+const feedNames = () => [...new Set([...feed.articles.map(a => a.source), ...feed.offers.map(o => o.shop), ...feed.free.map(o => o.shop)])].sort(new Intl.Collator(LANG).compare);
+/** Is it about AI? KI and AI count only in the title: a text about a stealth game also talks about the AI of the guards. */
+function aboutAi({ title, text = '' }) {
+  return /(?<![\p{L}\d])(KI|AI|GenAI)(?![\p{L}\d])/u.test(title) || /künstliche[nr]? intelligenz|artificial intelligence|generative[nr]? (ki|ai)|chatgpt|openai|midjourney/i.test(`${title} ${text}`);
+}
+
+function setFeedFilter(change) {
+  Object.assign(feedFilter, change);
+  localStorage.setItem('feedFilter', JSON.stringify(feedFilter));
+  renderFeedFilter();
+  renderFeed();
+}
+
+function renderFeedFilter() {
+  const { sources, noAi } = feedFilter;
+  const names = feed ? feedNames() : [];
+  const on = [...sources.filter(name => names.includes(name)), ...(noAi ? [t`ohne KI`] : [])];
+  $('feedFilterBtn').firstElementChild.textContent = on.join(', ') || t`Filter`;
+  $('feedFilterBtn').classList.toggle('on', on.length > 0);
+  const focus = document.activeElement?.closest('#feedSources') && document.activeElement.textContent;
+  $('feedSources').replaceChildren(...names.map(name => chip(name, sources.includes(name), {
+    onclick: () => setFeedFilter({ sources: sources.includes(name) ? sources.filter(n => n !== name) : [...sources, name] }) })));
+  if (focus) [...$('feedSources').children].find(node => node.textContent === focus)?.focus();
+  $('feedNoAi').ariaPressed = String(noAi);
+}
+$('feedNoAi').onclick = () => setFeedFilter({ noAi: !feedFilter.noAi });
+
+let watched = JSON.parse(localStorage.getItem('watched') ?? '[]'); // [{ id, name }], id = Steam app id
+let sales = []; // what they cost now: [{ id, price, base, percent }]
+
+/** Offers for watched games: Steam's own price, other shops by the same name. `mark` changes with the discount, so a better one is news again. */
+function watchedOffers(offers) {
+  const plain = name => name.toLowerCase().replace(/[^\p{L}\d]/gu, '');
+  const names = new Set(watched.map(w => plain(w.name)));
+  const steam = sales.filter(s => s.percent).map(s => ({ ...s, shop: 'Steam', title: watched.find(w => w.id === s.id)?.name, until: 0,
+    url: `https://store.steampowered.com/app/${s.id}/`, image: `https://shared.steamstatic.com/store_item_assets/steam/apps/${s.id}/header.jpg` })).filter(o => o.title);
+  return [...steam, ...offers.filter(o => o.shop !== 'Steam' && names.has(plain(o.title)))].map(o => ({ ...o, mark: `${o.shop} ${o.title} ${o.percent}` }));
+}
+
+async function loadSales() {
+  sales = watched.length ? await invoke('sales', { ids: watched.map(w => w.id), lang: LANG, country: FEED_COUNTRY }).catch(() => sales) : [];
+  renderWatched();
+}
+
+function renderWatched() {
+  $('watchList').replaceChildren(...watched.map(w => {
+    const now = sales.find(s => s.id === w.id);
+    const node = chip(w.name, !!now?.percent, { title: t`${w.name} nicht mehr beobachten`, onclick: () => watch(watched.filter(x => x.id !== w.id)) });
+    if (now) node.append(el('small', { textContent: now.percent ? `−${now.percent} % · ${now.price}` : now.price }));
+    node.append(icon('close'));
+    return node;
+  }));
+}
+
+function watch(list) {
+  watched = list;
+  localStorage.setItem('watched', JSON.stringify(watched));
+  renderWatched();
+  loadSales().then(renderFeed);
+}
+
+let watchTyping = 0;
+$('watchName').oninput = () => {
+  clearTimeout(watchTyping);
+  const query = $('watchName').value.trim();
+  if (query.length < 2) return $('watchHits').replaceChildren();
+  watchTyping = setTimeout(() => run(async () => {
+    const hits = (await invoke('search_meta', { query })).filter(h => h.source === 'steam' && !watched.some(w => w.id === h.id)).slice(0, 5);
+    if (query !== $('watchName').value.trim()) return;
+    $('watchHits').replaceChildren(...hits.length ? hits.map(h => chip(h.name, false, { onclick: () => {
+      $('watchName').value = '';
+      $('watchHits').replaceChildren();
+      watch([...watched, { id: h.id, name: h.name }]);
+    } })) : [el('small', { textContent: t`Nichts gefunden` })]);
+    for (const node of $('watchHits').querySelectorAll('.chip')) node.prepend(icon('add'));
+  }), 400);
+};
+
 function renderFeed() {
   if (!feed) return;
-  const source = $('feedSource').value;
-  const articles = feed.articles.filter(a => !source || a.source === source);
-  const offers = feed.offers.filter(o => !source || o.shop === source);
-  const free = feed.free.filter(o => !source || o.shop === source);
+  const names = feedNames();
+  const chosen = feedFilter.sources.filter(name => names.includes(name)); // another language has other sources
+  const from = name => !chosen.length || chosen.includes(name);
+  const articles = feed.articles.filter(a => from(a.source) && !(feedFilter.noAi && aboutAi(a)));
+  const offers = feed.offers.filter(o => from(o.shop));
+  const free = feed.free.filter(o => from(o.shop));
   for (const b of document.querySelectorAll('[data-view]')) b.ariaPressed = String(b.dataset.view === feedView);
   slide(document.querySelector('.segments'));
   const wide = feedView === 'offers';
   const [lead, ...rest] = articles;
   const stories = lead ? [el('section', {}, article(lead, 'lead'), el('div', { className: 'stories' }, ...rest.map(a => article(a, 'story'))))] : [];
   const deals = [
+    ...feedSection(t`Von dir beobachtet`, wide ? 'offers wide' : 'offers', watchedOffers(feed.offers).map(offer)),
     ...feedSection(t`Gerade kostenlos`, wide ? 'offers wide' : 'offers', (wide ? free : free.slice(0, 5)).map(offer)),
     ...feedSection(t`Angebote`, wide ? 'offers wide' : 'offers', (wide ? offers : offers.slice(0, 12)).map(offer)),
   ];
@@ -113,19 +197,11 @@ function renderFeed() {
     : feed.failed.length ? t`Nicht erreichbar: ${feed.failed.join(', ')}` : '';
 }
 
-function renderFeedSources() {
-  const select = $('feedSource');
-  const chosen = select.value;
-  const names = [...new Set([...feed.articles.map(a => a.source), ...feed.offers.map(o => o.shop), ...feed.free.map(o => o.shop)])].sort(new Intl.Collator(LANG).compare);
-  select.replaceChildren(el('option', { value: '', textContent: t`Alle Quellen` }), ...names.map(n => el('option', { value: n, textContent: n })));
-  select.value = names.includes(chosen) ? chosen : '';
-}
-
-// --- a new free game is worth a line above the library, once ---
+// --- a new free game, or a watched one on sale, is worth a line above the library, once ---
 
 const SEEN_FREE = 'seenFree';
 function unseen(free, seen) {
-  return free.filter(o => !seen.includes(o.url));
+  return free.filter(o => !seen.includes(o.mark ?? o.url));
 }
 
 function renderBreaking(free) {
@@ -133,15 +209,15 @@ function renderBreaking(free) {
   $('breaking').hidden = !news.length;
   if (!news.length) return;
   const done = () => {
-    localStorage.setItem(SEEN_FREE, JSON.stringify(free.map(o => o.url)));
+    localStorage.setItem(SEEN_FREE, JSON.stringify(free.map(o => o.mark ?? o.url)));
     $('breaking').hidden = true;
   };
   const [first, ...more] = news;
   $('breaking').replaceChildren(
     feedImage(first.image, 'shot'),
     el('span', { className: 'words' },
-      el('strong', { textContent: t`${first.title} gibt es gerade kostenlos` }),
-      el('small', { textContent: [first.shop, more.length ? t`und ${more.length} weitere` : ''].filter(Boolean).join(' · ') })),
+      el('strong', { textContent: first.mark ? t`${first.title} ist gerade im Angebot` : t`${first.title} gibt es gerade kostenlos` }),
+      el('small', { textContent: [first.shop, first.mark && `−${first.percent} %, ${first.price}`, more.length ? t`und ${more.length} weitere` : ''].filter(Boolean).join(' · ') })),
     el('button', { className: 'ghost', textContent: more.length ? t`Alle ansehen` : t`Ansehen`, onclick: () => {
       done();
       if (!more.length) return openArticle(first.url);
@@ -151,7 +227,10 @@ function renderBreaking(free) {
     el('button', { className: 'square', ariaLabel: t`Ausblenden`, title: t`Ausblenden`, onclick: done }, icon('close')));
 }
 
-const lookForFree = () => invoke('feed', { lang: LANG, country: FEED_COUNTRY, fresh: false }).then(f => renderBreaking(f.free)).catch(() => {});
+const lookForFree = () => invoke('feed', { lang: LANG, country: FEED_COUNTRY, fresh: false }).then(async f => {
+  await loadSales();
+  renderBreaking([...watchedOffers(f.offers), ...f.free]);
+}).catch(() => {});
 setTimeout(lookForFree, 8000);
 setInterval(lookForFree, 3600000);
 
@@ -169,7 +248,7 @@ async function loadFeed(fresh = false) {
   slide(document.querySelector('.segments'));
   feed ??= lastFeed();
   if (feed) {
-    renderFeedSources();
+    renderFeedFilter();
     renderFeed();
   } else {
     $('feed').className = '';
@@ -180,7 +259,7 @@ async function loadFeed(fresh = false) {
     feedLoaded = Date.now();
     keep(`feed ${LANG}`, feed);
     if (tab === 'news') {
-      renderFeedSources();
+      renderFeedFilter();
       renderFeed();
     }
   } catch (e) {
@@ -191,5 +270,4 @@ async function loadFeed(fresh = false) {
 }
 
 $('feedRefresh').onclick = () => loadFeed(true);
-$('feedSource').onchange = renderFeed;
 for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { feedView = b.dataset.view; renderFeed(); };

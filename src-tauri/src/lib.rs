@@ -1,8 +1,9 @@
-//! Library commands. art.rs images, bridge.rs PlayStation controllers as Xbox ones, controllers.rs connected controllers, emulators.rs emulated games, feeds.rs gaming news and offers, folder.rs the user's own game folder, feel.rs light and triggers of the controller, steam.rs Steam files, launchers.rs import, info.rs news and achievements, library.rs genres, categories and folders, market.rs players and prices, retro.rs console covers, settings.rs autostart and bug report, storage.rs disk space, thumbs.rs small copies of the pictures, update.rs new versions, web.rs pages shown inside the launcher.
+//! Library commands. art.rs images, bridge.rs PlayStation controllers as Xbox ones, controllers.rs connected controllers, discover.rs emulators and ports on this PC, emulators.rs emulated games, feeds.rs gaming news and offers, folder.rs the user's own game folder, feel.rs light and triggers of the controller, steam.rs Steam files, launchers.rs import, info.rs news and achievements, library.rs genres, categories and folders, market.rs players and prices, retro.rs console covers, settings.rs autostart and bug report, storage.rs disk space, thumbs.rs small copies of the pictures, update.rs new versions, web.rs pages shown inside the launcher.
 mod accounts;
 mod art;
 mod bridge;
 mod controllers;
+mod discover;
 mod emulators;
 mod feel;
 mod feeds;
@@ -355,7 +356,7 @@ pub fn run() {
         .setup(|app| {
             // Created hidden (tauri.conf.json), so a minimized start does not flash.
             let window = app.get_window("main").ok_or("Kein Fenster")?;
-            if std::env::args().any(|a| a == settings::MINIMIZED) && !update::just_updated() { window.minimize()? } else { window.show()? }
+            if std::env::args().any(|a| a == settings::MINIMIZED) { window.minimize()? } else { window.show()? }
             let handle = app.handle().clone();
             let feeling = handle.clone();
             std::thread::spawn(move || feel::keep(&feeling));
@@ -419,6 +420,7 @@ pub fn run() {
             controllers::controllers,
             market::collect,
             market::daily,
+            market::sales,
             info::trailer,
             folder::scan_folder,
             folder::game_folder,
@@ -426,9 +428,11 @@ pub fn run() {
             market::market,
             storage::set_dir,
             storage::storage_info,
+            storage::drives,
             storage::storage_run,
             storage::storage_auto,
             storage::storage_stop,
+            discover::discover,
             emulators::emulator_presets,
             emulators::emulators,
             emulators::save_emulator,

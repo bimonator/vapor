@@ -60,7 +60,25 @@ listen('account', ({ payload: { shop, error } }) => run(async () => {
   say(n === 1 ? t`1 Spiel von ${SOURCES[shop]} dazugekommen` : t`${n} Spiele von ${SOURCES[shop]} dazugekommen`);
 }, t`Lese Bibliotheken …`));
 
+/** The covers of the library in rows, an eighth of their size. */
+function renderHaze() {
+  const canvas = $('haze').firstElementChild;
+  Object.assign(canvas, { width: Math.ceil(innerWidth / 8), height: Math.ceil(innerHeight / 8) }); // also wipes it
+  const covers = games.filter(g => g.cover && !g.hidden).sort((a, b) => a.missing - b.missing);
+  const [wide, high] = [24, 36];
+  const across = Math.ceil(canvas.width / (wide + 2));
+  const count = covers.length ? across * Math.ceil(canvas.height / (high + 2)) : 0;
+  for (let i = 0; i < count; i++) {
+    const img = new Image();
+    img.onload = () => canvas.getContext('2d').drawImage(img, i % across * (wide + 2), Math.floor(i / across) * (high + 2), wide, high);
+    img.src = picture(covers[i % covers.length].cover, 200 / devicePixelRatio);
+  }
+}
+
 const loadSettings = () => run(async () => {
+  renderHaze();
+  measureDrives();
+  showEmuCount();
   $('bugErrorRow').hidden = !lastError;
   $('bugErrorText').textContent = tr(lastError);
   showSaved();

@@ -36,4 +36,8 @@ assert.deepEqual(done({ starts: 10, playtime: 36000 }), ['starts 1', 'starts 10'
 
 const fresh = load('feed', 'function unseen', '\\n}', 'unseen');
 assert.deepEqual(fresh([{ url: 'a' }, { url: 'b' }], ['a']).map(o => o.url), ['b']);
+const aboutAi = load('feed', 'function aboutAi', '\\n}', 'aboutAi');
+assert(!aboutAi({ title: 'Stealth neu erfunden', text: 'Die KI der Wachen' }) && aboutAi({ title: 'Neues Studio', text: 'setzt auf generative KI' }));
+assert.deepEqual(['Valve erlaubt KI in Spielen', 'New AI tool for artists', 'Studio nutzt künstliche Intelligenz', 'Tekken: Kick des Jahres', 'Said no to MAIN quest', 'AIR 2'].map(title => aboutAi({ title })), [true, true, true, false, false, false]);
+
 console.log('ok');

@@ -49,18 +49,65 @@ async function refreshEmus() {
   $('emuList').replaceChildren(...emus.map(emuRow));
 }
 
+// --- what already lies on this PC ---
+
+let finds = []; // [{ key, name, exe }], key = preset of an emulator, '' = a port
+const FINDS_SEEN = 'findsSeen'; // programs whose line above the library was closed
+
+/** Emulators still need the folder of their games, a port can join at once. */
+const takeFind = f => f.key ? openEmus(f) : run(async () => {
+  $('emus').close();
+  await addFile(f.exe, 'port', f.name);
+  await lookAround();
+});
+const findButton = f => el('button', { className: 'ghost', textContent: f.key ? t`Einrichten` : t`Hinzufügen`, onclick: () => takeFind(f) });
+
+function renderFinds() {
+  $('emuFound').hidden = !finds.length;
+  $('emuFound').lastElementChild.replaceChildren(...finds.map(f => el('li', {}, el('span', {}, el('strong', { textContent: f.name }), el('small', { textContent: f.exe })), findButton(f))));
+  const seen = JSON.parse(localStorage.getItem(FINDS_SEEN) ?? '[]');
+  const [first, ...more] = finds.filter(f => !seen.includes(f.exe));
+  $('found').hidden = !first;
+  if (!first) return;
+  $('found').replaceChildren(
+    el('span', { className: 'words' },
+      el('strong', { textContent: t`${first.name} auf deinem PC gefunden` }),
+      el('small', { textContent: [first.exe, more.length ? t`und ${more.length} weitere` : ''].filter(Boolean).join(' · ') })),
+    more.length ? el('button', { className: 'ghost', textContent: t`Alle ansehen`, onclick: () => openEmus() }) : findButton(first),
+    el('button', { className: 'square', ariaLabel: t`Ausblenden`, title: t`Ausblenden`, onclick: () => {
+      localStorage.setItem(FINDS_SEEN, JSON.stringify(finds.map(f => f.exe)));
+      renderFinds();
+    } }, icon('close')));
+}
+
+const lookAround = async () => {
+  finds = await invoke('discover').catch(() => finds);
+  renderFinds();
+};
+setTimeout(lookAround, 12000); // the start belongs to the user
+
+function showEmuCount() {
+  $('emuCount').textContent = emus.map(e => e.name).join(', ') || t`Vapor findet sie auf deinem PC meist von selbst`;
+}
+
 const foundText = n => !n ? t`Keine neuen Spiele gefunden.` : n === 1 ? t`1 neues Spiel gefunden.` : t`${n} neue Spiele gefunden.`;
 
-$('menuEmus').onclick = () => run(async () => {
+/** `find`: fills in its program, only the folder of the games is missing then. */
+const openEmus = (find = null) => run(async () => {
   if (web) show(null);
   presets = await invoke('emulator_presets');
   $('emuPreset').replaceChildren(
     ...presets.map(p => el('option', { value: p.key, textContent: p.name })),
     el('option', { value: '', textContent: t`Anderer Emulator` }));
+  if (find) $('emuPreset').value = find.key;
   resetEmu();
+  if (find) $('emuExe').value = find.exe;
   await refreshEmus();
-  $('emus').showModal();
+  if (!$('emus').open) $('emus').showModal();
+  if (find) $('emuFolderBtn').focus();
+  else lookAround();
 });
+$('menuEmus').onclick = $('emuOpen').onclick = () => openEmus();
 $('emuPreset').onchange = $('emuReset').onclick = resetEmu;
 $('emuExeBtn').onclick = () => run(async () => {
   const exe = await open({ filters: [{ name: t`Programm`, extensions: ['exe'] }] });
@@ -81,6 +128,7 @@ $('emuForm').onsubmit = e => {
     await refreshEmus();
     resetEmu();
     say(foundText(n));
+    lookAround();
   }, t`Suche Spiele …`);
 };
 $('emuScan').onclick = () => run(async () => {
@@ -95,5 +143,5 @@ $('portBtn').onclick = () => run(async () => {
   await addFile(path, 'port');
 });
 $('emuClose').onclick = () => $('emus').close();
-$('emus').onclose = () => say('');
+$('emus').onclose = () => { say(''); showEmuCount(); };
 run(loadEmus);

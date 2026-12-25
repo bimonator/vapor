@@ -25,8 +25,8 @@ Without `--features tauri/custom-protocol` the window stays empty, because the f
 ## Release
 
 1. Raise the version in `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
-2. Build as in the README, then run `node scripts/package.mjs`. It checks the programs in `Vapor/`, adds all licenses and writes the zip and its checksum to `target/`.
-3. Commit, then create a release with the tag `v<version>` and attach both files. Vapor compares that tag with its own version to announce updates.
+2. Build as in the README, then run `node scripts/package.mjs`. It checks the programs in `Vapor/`, adds all licenses and writes the installer `target/Vapor-Setup.exe` (`scripts/setup.iss`). This needs Inno Setup: `winget install JRSoftware.InnoSetup`.
+3. Commit, then create a release with the tag `v<version>` and attach `Vapor-Setup.exe` and `README.md`, nothing else. Vapor compares that tag with its own version to announce updates, and installs them with the attached `Vapor-Setup.exe`, so that name has to stay.
 
 ## Where what is
 
@@ -39,7 +39,7 @@ Back, `src-tauri/src/`:
 | `accounts.rs`, `loader.rs` | Sign-in and library of Epic and GOG; download, update, start and delete |
 | `art.rs`, `retro.rs`, `thumbs.rs` | Pictures from Steam and SteamGridDB, covers of console games, small copies |
 | `info.rs`, `feeds.rs`, `market.rs` | Patch notes and achievements; news and deals; players and prices |
-| `storage.rs`, `emulators.rs`, `library.rs` | Disk space, emulators, genres and categories |
+| `storage.rs`, `emulators.rs`, `discover.rs`, `library.rs` | Disk space, emulators, finding emulators and ports on the PC, genres and categories |
 | `controllers.rs`, `bridge.rs`, `feel.rs` | Detection, translation to Xbox, light and triggers |
 | `web.rs`, `settings.rs`, `update.rs` | Shop pages inside Vapor, autostart and bug reports, update check |
 

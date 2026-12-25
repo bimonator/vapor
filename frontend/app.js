@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 
 const SOURCES = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', rockstar: 'Rockstar Games', ea: 'EA', emulator: t`Emulatoren`, manual: t`Eigene Spiele` };
 
-const SYSTEMS = { switch: 'Nintendo Switch', ps2: 'PlayStation 2', ps3: 'PlayStation 3', gamecube: 'GameCube', wii: 'Wii', port: t`PC-Ports` };
+const SYSTEMS = { switch: 'Nintendo Switch', ps2: 'PlayStation 2', ps3: 'PlayStation 3', gamecube: 'GameCube', wii: 'Wii', wiiu: 'Wii U', ds: 'Nintendo DS', '3ds': 'Nintendo 3DS', gba: 'Game Boy Advance', snes: 'SNES', ps1: 'PlayStation', ps4: 'PlayStation 4', psp: 'PSP', xbox: 'Xbox', xbox360: 'Xbox 360', dreamcast: 'Dreamcast', port: t`PC-Ports und Recomps` };
 const systemName = g => SYSTEMS[g.system] ?? g.system;
 
 let games = [];
@@ -323,7 +323,7 @@ function render() {
   $('page').hidden = !current;
   $('newsPage').hidden = tab !== 'news';
   $('pickPage').hidden = tab !== 'pick';
-  $('settingsPage').hidden = tab !== 'settings';
+  $('settingsPage').hidden = $('haze').hidden = tab !== 'settings';
   $('backdrop').hidden = $('glow').hidden = document.querySelector('aside').hidden = !!tab;
   $('homeBtn').classList.toggle('selected', !current);
   renderNav();
@@ -541,8 +541,8 @@ function guessName(path) {
   return generic ? stem : dir;
 }
 
-const addFile = (path, system = null) => run(async () => {
-  const game = await invoke('add_game', { name: guessName(path), path, system });
+const addFile = (path, system = null, name = guessName(path)) => run(async () => {
+  const game = await invoke('add_game', { name, path, system });
   await refresh();
   show(game.id);
   openProps();

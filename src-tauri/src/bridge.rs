@@ -43,7 +43,7 @@ pub fn active() -> bool {
 }
 
 fn viiper() -> Option<PathBuf> {
-    std::env::current_exe().ok().map(|exe| exe.with_file_name("viiper.exe")).filter(|p| p.is_file())
+    std::env::current_exe().ok().map(|exe| exe.with_file_name("tools").join("viiper.exe")).filter(|p| p.is_file())
 }
 
 fn hidhide() -> Option<PathBuf> {
