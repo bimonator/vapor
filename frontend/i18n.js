@@ -133,6 +133,9 @@ const EN = {
   'Speicherplatz': 'Disk space', 'Gerade ist ein anderes Spiel dran, Fortschritt steht unten.': 'Another game is being worked on, the progress is shown below.',
   '{} ist fertig, kleiner geht es nicht': '{} is done, it does not get any smaller', '{} ist fertig: {} gespart': '{} is done: {} saved', '{} gespart': '{} saved', 'Auf Disketten wäre das ein Stapel von {} Metern': 'On floppy disks that would be a pile {} metres high',
   'Restzeit wird berechnet': 'Working out the time left', 'noch etwa {} Sekunden': 'about {} seconds left', 'noch etwa {} Min.': 'about {} min left', '{} MB/s auf dem Laufwerk': '{} MB/s on the drive',
+  'noch etwa {} Std. {} Min.': 'about {} h {} min left', 'Alle Spiele jetzt verkleinern': 'Make all games smaller now', 'Eins nach dem anderen. Startest du ein Spiel, macht Vapor Pause und danach von selbst weiter': 'One after the other. If you start a game, Vapor pauses and then carries on by itself',
+  'Starten': 'Start', 'Spiele verkleinern': 'Making games smaller', 'Spiel {} von {}': 'Game {} of {}', 'Sucht Spiele, bei denen es sich lohnt': 'Looking for games where it pays off', 'Pause, geht nach dem Spielen weiter': 'Paused, carries on after you have played', 'Hört nach dieser Datei auf': 'Stops after this file',
+  'Was schon kleiner ist, bleibt so': 'What is already smaller stays that way', 'Kein Spiel lässt sich noch lohnend verkleinern': 'There is no game left where it pays off', 'Nicht alle Dateien geschafft: {}': 'Not all files could be done: {}',
   'Spiele automatisch verkleinern': 'Make games smaller automatically', 'Nur wenn es sich lohnt und gerade nichts läuft. Spielen geht ganz normal weiter': 'Only if it pays off and nothing is running. You keep playing as usual',
   '{} gespart bei 1 Spiel': '{} saved on 1 game', '{} gespart bei {} Spielen': '{} saved on {} games', 'Automatisch verkleinert: {} gespart': 'Made smaller automatically: {} saved',
   'Noch nie gespielt': 'Never played', 'Seit {} Monaten nicht gespielt': 'Not played for {} months',
@@ -192,7 +195,7 @@ const EN = {
   'Verknüpfter Ordner im Spiel: {}': 'Linked folder inside the game: {}', 'Verknüpfung nicht möglich: {}': 'Could not create the link: {}', 'Windows konnte nicht alle Dateien bearbeiten (fehlende Rechte oder Dateien in Benutzung).': 'Windows could not process all files (missing rights or files in use).', 'Zielordner nicht gefunden': 'Target folder not found',
   'Zu wenig Platz auf {}: {} GB nötig, {} GB frei': 'Not enough space on {}: {} GB needed, {} GB free', '{} Das Spiel liegt in {}: {}': '{} The game is in {}: {}', '{} Der Spielordner heißt jetzt {}: {}': '{} The game folder is now called {}: {}', '{} {} fehlt, Kopie: {}: {}': '{} {} is missing, copy: {}: {}',
   '{} gibt es schon': '{} already exists', '{} nicht gefunden': '{} not found', '{} nicht gefunden. Ist die Platte angeschlossen?': '{} not found. Is the drive connected?',
-  '{}: {} … {} %, {}': '{}: {} … {}%, {}', 'Packe': 'Packing', 'Entpacke': 'Unpacking', 'Kopiere': 'Copying', 'Prüfe': 'Checking', 'Mache kleiner': 'Making it smaller', 'Stelle volle Größe her': 'Restoring full size',
+  'Packe': 'Packing', 'Entpacke': 'Unpacking', 'Kopiere': 'Copying', 'Prüfe': 'Checking', 'Mache kleiner': 'Making it smaller', 'Stelle volle Größe her': 'Restoring full size',
 };
 
 /** t`${n} Spiele`: the text in the chosen language. */

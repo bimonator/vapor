@@ -4,9 +4,13 @@
 const gb = (bytes, whole = Infinity) => bytes < 2 ** 30 ? `${Math.ceil(bytes / 2 ** 20)} MB` : `${(bytes / 2 ** 30).toLocaleString(LOCALE, { maximumFractionDigits: bytes < whole * 2 ** 30 ? 1 : 0 })} GB`;
 let working = false; // one job at a time, the backend refuses a second one
 let squeezing = false; // Vapor makes games smaller on its own. It stops as soon as the user wants something.
-let job = null; // last progress of either: { id, name, what, done, all, speed, left }
+let queued = false; // the user asked for all games: goes on after a pause and says at the end what came of it
+let waiting = false; // paused because a game or another job is running
+let stopping = false; // called off, the file that is being worked on is finished first
+let job = null; // last progress of either: { id, name, what, done, all, speed, left, round }
+let round = null; // how far all games together are, stays during a pause: { at, of, done, all, left }
 let finished = null; // [game id, bytes freed] of the last compression, stands in the panel until another page is opened
-const jobShare = () => job.all ? Math.min(100, Math.floor(job.done / job.all * 100)) : 0;
+const jobShare = (j = job) => j?.all ? Math.min(100, Math.floor(j.done / j.all * 100)) : 0;
 
 const storageJob = (action, title) => run(async () => {
   const id = current;
@@ -18,6 +22,7 @@ const storageJob = (action, title) => run(async () => {
   }
   working = true;
   job = { id, name, what: '', done: 0, all: 0, speed: 0, left: null };
+  paintJob();
   if (id === current) loadStorage();
   try {
     const freed = await invoke('storage_run', { id, action, target });
@@ -26,6 +31,7 @@ const storageJob = (action, title) => run(async () => {
   } finally {
     working = false;
     job = null;
+    paintJob();
     await refresh();
     if (current) loadStorage();
   }
@@ -40,7 +46,9 @@ function floppies(bytes) {
 }
 function leftText(secs) {
   if (secs == null) return t`Restzeit wird berechnet`;
-  return secs < 60 ? t`noch etwa ${Math.max(5, Math.ceil(secs / 5) * 5)} Sekunden` : t`noch etwa ${Math.ceil(secs / 60)} Min.`;
+  const mins = Math.ceil(secs / 60);
+  if (mins >= 60) return t`noch etwa ${Math.floor(mins / 60)} Std. ${mins % 60} Min.`;
+  return secs < 60 ? t`noch etwa ${Math.max(5, Math.ceil(secs / 5) * 5)} Sekunden` : t`noch etwa ${mins} Min.`;
 }
 
 /** The panel while a job runs. Built once and then only filled, so the bar glides. */
@@ -129,17 +137,54 @@ function loadStorage() {
     () => answer.catch(e => show(el('div', { className: 'muted', textContent: tr(String(e)) }))))) show(...skeleton('text-line', 2));
 }
 
-let jobText = '';
+/** The strip above the footer. With several games it counts all of them, the page of a game shows its own share. */
+function paintJob() {
+  const paused = waiting && !working;
+  const all = working ? null : round;
+  const now = paused ? null : job;
+  const sum = all ?? now;
+  // What Vapor does on its own only shows up once there is something to do.
+  $('jobBar').hidden = !(queued || now || (squeezing && all));
+  $('squeezeNow').disabled = queued;
+  const what = stopping && !working ? t`Hört nach dieser Datei auf` : paused ? t`Pause, geht nach dem Spielen weiter` : now ? tr(now.what) : t`Sucht Spiele, bei denen es sich lohnt`;
+  $('jobName').textContent = now?.name ?? t`Spiele verkleinern`;
+  $('jobWhat').textContent = [all && t`Spiel ${all.at} von ${all.of}`, what].filter(Boolean).join(' · ');
+  $('jobNumbers').replaceChildren(...(sum ? [
+    `${jobShare(sum)} %`,
+    sum.all ? t`${gb(sum.done)} von ${gb(sum.all)}` : '',
+    now?.speed ? t`${Math.round(now.speed / 2 ** 20).toLocaleString(LOCALE)} MB/s auf dem Laufwerk` : '',
+    paused ? '' : leftText(sum.left),
+  ] : []).filter(Boolean).map(text => el('span', { textContent: text })));
+  $('jobFill').style.width = `${jobShare(sum)}%`;
+  $('jobFill').parentElement.ariaValueNow = String(jobShare(sum));
+  $('jobStop').hidden = !squeezing || working;
+  $('jobStop').disabled = stopping;
+}
+$('jobStop').onclick = () => run(async () => {
+  stopping = true;
+  paintJob();
+  await invoke('storage_stop');
+});
+
 listen('storage-progress', ({ payload }) => {
   const other = job?.id !== payload.id;
+  // The page was loaded anew while a round was running.
+  if (payload.round && !squeezing) squeezing = queued = true;
   // The last one can arrive after its job has ended.
-  if (working || squeezing) job = payload;
-  const text = t`${payload.name}: ${tr(payload.what)} … ${Math.floor(payload.done / (payload.all || 1) * 100)} %, ${leftText(payload.left)}`;
-  // What Vapor does on its own must not push a message aside.
-  if (!squeezing || working || ['', jobText].includes($('status').textContent)) say(jobText = text);
-  if (!current || !job) return;
+  if (!working && !squeezing) return;
+  job = payload;
+  if (payload.round) [round, waiting] = [payload.round, false];
+  paintJob();
+  if (!current) return;
   if (other) loadStorage();
   else document.querySelector('#storage .figure')?.paint?.();
+});
+listen('storage-wait', () => {
+  if (!squeezing) return;
+  waiting = true;
+  if (!working) job = null;
+  paintJob();
+  if (current && !working) loadStorage();
 });
 
 // --- on its own, settings ---
@@ -154,29 +199,43 @@ function showSaved() {
   $('savedPile').textContent = floppies(bytes);
 }
 
-async function squeezeAll() {
-  if (!wantsSqueeze() || squeezing || working) return;
+async function squeezeAll(patient) {
+  if (!squeezing && working && !patient) return;
+  // Already at it on its own: then that round becomes the one the user asked for.
   squeezing = true;
-  let done = [0, 0];
+  queued ||= patient;
+  paintJob();
   try {
-    done = await invoke('storage_auto');
-  } finally {
-    squeezing = false;
-    if (!working) {
-      job = null;
-      const [bytes, count] = done;
-      if (['', jobText].includes($('status').textContent)) say(count ? t`Automatisch verkleinert: ${gb(bytes)} gespart` : '');
-    }
-    await refresh();
-    showSaved();
-    if (current) loadStorage();
+    await invoke('storage_auto', { patient });
+  } catch (e) {
+    await squeezed(null);
+    throw e;
   }
 }
-const squeezeQuietly = () => squeezeAll().catch(e => { lastError = String(e); });
+/** The end of a round. `sum`: { freed, count, failed }, null = it could not run. */
+async function squeezed(sum) {
+  const [asked, stopped] = [queued, stopping];
+  squeezing = queued = waiting = stopping = false;
+  round = null;
+  if (!working) job = null;
+  paintJob();
+  if (sum) {
+    const { freed, count, failed } = sum;
+    const saved = count === 1 ? t`${gb(freed)} gespart bei 1 Spiel` : t`${gb(freed)} gespart bei ${count} Spielen`;
+    if (asked) say([count ? saved : stopped ? '' : t`Kein Spiel lässt sich noch lohnend verkleinern`, failed.length ? t`Nicht alle Dateien geschafft: ${failed.join(', ')}` : ''].filter(Boolean).join('. '));
+    else if (count && !$('status').textContent) say(t`Automatisch verkleinert: ${gb(freed)} gespart`);
+  }
+  await refresh();
+  showSaved();
+  if (current) loadStorage();
+}
+listen('storage-done', ({ payload }) => squeezed(payload));
+const squeezeQuietly = () => wantsSqueeze() && squeezeAll(false).catch(e => { lastError = String(e); });
+$('squeezeNow').onclick = () => run(() => squeezeAll(true));
 $('squeezeSwitch').onchange = e => run(async () => {
   localStorage.setItem('squeeze', e.target.checked ? 'on' : 'off');
   if (e.target.checked) squeezeQuietly();
-  else await invoke('storage_stop');
+  else if (!queued) await invoke('storage_stop');
 });
 setTimeout(squeezeQuietly, 60000); // the start belongs to the user
 setInterval(squeezeQuietly, 3600000);

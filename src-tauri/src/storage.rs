@@ -32,6 +32,9 @@ static BUSY: Mutex<Option<String>> = Mutex::new(None);
 /// Vapor is making games smaller on its own, and whether it should stop with that.
 static AUTO: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
+/// The user asked for it: then it only pauses while somebody plays, until the user calls it off (CANCEL).
+static PATIENT: AtomicBool = AtomicBool::new(false);
+static CANCEL: AtomicBool = AtomicBool::new(false);
 
 struct Job;
 
@@ -220,6 +223,37 @@ struct Progress<'a> {
     speed: u64,
     /// Seconds, None = too early to say.
     left: Option<u64>,
+    /// Only while several games are made smaller one after the other.
+    round: Option<Round>,
+}
+
+/// How far all games of a round are together.
+#[derive(Serialize, Clone, PartialEq, Debug)]
+struct Round {
+    at: usize,
+    of: usize,
+    done: u64,
+    all: u64,
+    left: Option<u64>,
+}
+
+/// One game's turn in a round. `before`: bytes of the games before it, `todo`: its own, `spent`: time worked so far without pauses.
+struct Turn {
+    at: usize,
+    of: usize,
+    before: u64,
+    todo: u64,
+    all: u64,
+    spent: Duration,
+    began: Instant,
+}
+
+impl Turn {
+    /// `done` of `all` is what this run says. After a pause it only counts the files that are left, the others are done already.
+    fn round(&self, done: u64, all: u64) -> Round {
+        let done = self.before + (self.todo + done).saturating_sub(all).min(self.todo);
+        Round { at: self.at, of: self.of, done, all: self.all, left: time_left(self.spent + self.began.elapsed(), done, self.all) }
+    }
 }
 
 /// Turns ticks into speed and time left. A new `what` starts from zero.
@@ -611,6 +645,15 @@ fn squeeze(file: &Path, on: bool) -> io::Result<()> {
     }
 }
 
+/// Bytes done within a file, guessed from what the drive has moved. Other programs use the drive too, so the end is only approached.
+fn within(on: bool, (read, written): (u64, u64), len: u64) -> u64 {
+    // Compressing reads the whole file, undoing it writes the whole file. The other direction only counts if Windows had the file in memory.
+    let moved = if on { read.max(written / 2) } else { written.max(read / 2) };
+    let share = moved as f64 / len.max(1) as f64;
+    let share = if share < 0.9 { share } else { 1. - 0.1 * (-(share - 0.9) / 0.1).exp() };
+    (share * len as f64) as u64
+}
+
 /// One file after the other, each is either done or untouched. Windows uses several cores for a file by itself.
 fn compact(dir: &Path, on: bool, stop: &AtomicBool, tick: Tick) -> Result<(), String> {
     let mut files: Vec<(PathBuf, u64)> = scan(dir)?.into_iter().filter(|i| i.len > 0).map(|i| (dir.join(&i.path), i.len)).collect();
@@ -639,8 +682,8 @@ fn compact(dir: &Path, on: bool, stop: &AtomicBool, tick: Tick) -> Result<(), St
             if now != file {
                 (file, start) = (now, bytes);
             }
-            // Windows does not say how far it is within a file. What the drive has moved since tells it well enough for one of 50 GB.
-            let inside = (bytes.0.saturating_sub(start.0)).max(bytes.1.saturating_sub(start.1)).min(files.get(now).map_or(0, |f| f.1));
+            // Windows does not say how far it is within a file, and one of 50 GB takes a quarter of an hour.
+            let inside = within(on, (bytes.0.saturating_sub(start.0), bytes.1.saturating_sub(start.1)), files.get(now).map_or(0, |f| f.1));
             tick(what, files.iter().take(now).map(|f| f.1).sum::<u64>() + inside, all);
             thread::sleep(Duration::from_millis(100));
         }
@@ -721,6 +764,9 @@ pub struct Info {
     worth: bool,
     /// Uses DirectStorage, which loads compressed files more slowly. Vapor leaves such games alone unless told to.
     direct: bool,
+    /// Bytes in files that are not compressed yet.
+    #[serde(skip)]
+    todo: u64,
 }
 
 /// `packed`: bytes it used after it was last compressed, 0 = never. Then only growth counts: some files never get smaller and would be tried forever.
@@ -751,7 +797,12 @@ fn info(app: &AppHandle, id: &str) -> Result<Info, String> {
     }
     let items = scan(&dir)?;
     let size = total(&items);
-    let disk = used(&dir, &items);
+    let (mut disk, mut todo) = (0, 0);
+    for item in items.iter().filter(|i| !i.is_dir) {
+        let bytes = disk_size(&dir.join(&item.path), item.len);
+        disk += bytes;
+        todo += if bytes < item.len { 0 } else { item.len };
+    }
     if let Some(real) = real {
         return Ok(Info { state: "moved", place: real.display().to_string(), size, disk, ..Info::default() });
     }
@@ -765,7 +816,7 @@ fn info(app: &AppHandle, id: &str) -> Result<Info, String> {
         })?;
     }
     let direct = items.iter().any(|i| i.path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("dstorage.dll")));
-    Ok(Info { state: "normal", place: String::new(), size, disk, saves, ntfs, worth: ntfs && worth(size, disk, saves, game.packed), direct })
+    Ok(Info { state: "normal", place: String::new(), size, disk, saves, ntfs, worth: ntfs && worth(size, disk, saves, game.packed), direct, todo })
 }
 
 /// Own games only have an .exe; the user names the folder once instead of the launcher guessing it.
@@ -803,7 +854,7 @@ pub enum Action {
 }
 
 /// Returns the bytes that compressing has freed, 0 for everything else.
-fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>, stop: &AtomicBool) -> Result<u64, String> {
+fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>, stop: &AtomicBool, turn: Option<&Turn>) -> Result<u64, String> {
     let _job = Job::start(id)?;
     let (game, dir) = locate(app, id)?;
     let exes = processes(&mut sysinfo::System::new());
@@ -819,7 +870,7 @@ fn work(app: &AppHandle, id: &str, action: Action, target: Option<String>, stop:
     let meter = Mutex::new(Meter::new(&drive(&dir)?.0));
     let tick = |what: &str, done: u64, all: u64| {
         if let Some((speed, left)) = meter.lock().ok().and_then(|mut m| m.read(what, done, all)) {
-            let _ = app.emit("storage-progress", Progress { id, name: &game.name, what, done, all, speed, left });
+            let _ = app.emit("storage-progress", Progress { id, name: &game.name, what, done, all, speed, left, round: turn.map(|t| t.round(done, all)) });
         }
     };
     let save = |archive: &str, size: u64| {
@@ -891,61 +942,144 @@ fn playing(app: &AppHandle) -> bool {
     wanted.iter().any(|g| exes.iter().any(|e| runs(g, e)))
 }
 
-/// Compresses every game that is worth it, one after the other, while nobody plays. Returns (bytes freed, games).
-fn squeeze_all(app: &AppHandle) -> Result<(u64, u32), String> {
+/// Waits until nobody plays and no other job runs. False = the user called it off.
+fn wait(app: &AppHandle) -> bool {
+    let _ = app.emit("storage-wait", ());
+    let began = Instant::now();
+    loop {
+        for _ in 0..10 {
+            if CANCEL.load(SeqCst) {
+                return false;
+            }
+            thread::sleep(Duration::from_secs(1));
+        }
+        // A game that was just started takes a while to show up.
+        if began.elapsed() >= Duration::from_secs(60) && BUSY.lock().is_ok_and(|b| b.is_none()) && !playing(app) {
+            break;
+        }
+    }
+    STOP.store(false, SeqCst);
+    // Called off in this very moment: storage_stop sets CANCEL first.
+    if CANCEL.load(SeqCst) {
+        STOP.store(true, SeqCst);
+        return false;
+    }
+    true
+}
+
+/// A launcher is changing the files right now.
+fn updating(game: &Game) -> bool {
+    let steam = || crate::steam::root().map(|root| crate::steam::downloads(&root)).unwrap_or_default();
+    crate::loader::is_loading(&game.id) || (game.source == "steam" && steam().iter().any(|d| Some(d.0) == game.steam_id))
+}
+
+#[derive(Serialize, Clone, Default)]
+struct Squeezed {
+    freed: u64,
+    count: u32,
+    /// Names of the games with files that Windows could not work on.
+    failed: Vec<String>,
+}
+
+/// Compresses every game that is worth it, one after the other, while nobody plays.
+/// `patient`: goes on after a pause instead of giving up. While a round runs, this only makes that one patient (None).
+fn squeeze_all(app: &AppHandle, patient: bool) -> Result<Option<Squeezed>, String> {
     struct Auto;
     impl Drop for Auto {
         fn drop(&mut self) {
             AUTO.store(false, SeqCst);
         }
     }
+    let mut sum = Squeezed::default();
     if AUTO.swap(true, SeqCst) {
-        return Ok((0, 0));
+        PATIENT.fetch_or(patient, SeqCst);
+        return Ok(None);
     }
     let _auto = Auto;
-    STOP.store(playing(app), SeqCst);
+    PATIENT.store(patient, SeqCst);
+    CANCEL.store(false, SeqCst);
+    STOP.store(playing(app) || BUSY.lock().is_ok_and(|b| b.is_some()), SeqCst);
     // A game can also be started outside of Vapor.
     let watcher = app.clone();
     thread::spawn(move || {
-        while AUTO.load(SeqCst) && !STOP.load(SeqCst) {
+        while AUTO.load(SeqCst) {
             thread::sleep(Duration::from_secs(10));
-            if playing(&watcher) && AUTO.load(SeqCst) {
+            if AUTO.load(SeqCst) && !STOP.load(SeqCst) && playing(&watcher) {
                 STOP.store(true, SeqCst);
             }
         }
     });
-    let (mut freed, mut count) = (0, 0);
+    let mut list = Vec::new();
     for game in store::games(app)? {
-        if STOP.load(SeqCst) {
-            break;
+        if CANCEL.load(SeqCst) || (STOP.load(SeqCst) && !PATIENT.load(SeqCst)) {
+            return Ok(Some(sum));
         }
-        if game.missing || game.hidden || game.full || game.dir.is_empty() || game.source == "emulator" || crate::loader::is_loading(&game.id) {
+        if game.missing || game.hidden || game.full || game.dir.is_empty() || game.source == "emulator" || updating(&game) {
             continue;
         }
-        let updating = crate::steam::root().map(|root| crate::steam::downloads(&root)).unwrap_or_default();
-        if game.source == "steam" && updating.iter().any(|d| Some(d.0) == game.steam_id) {
-            continue;
-        }
-        // One game that cannot be read or is in use must not keep the others from their turn.
-        if info(app, &game.id).is_ok_and(|i| i.worth && !i.direct)
-            && let Ok(bytes) = work(app, &game.id, Action::Compress, None, &STOP)
-            && bytes > 0
+        // One game that cannot be read must not keep the others from their turn.
+        if let Ok(i) = info(app, &game.id)
+            && i.worth
+            && !i.direct
         {
-            freed += bytes;
-            count += 1;
+            list.push((game, i.todo));
         }
     }
-    Ok((freed, count))
+    let all = list.iter().map(|g| g.1).sum();
+    let saved = |id: &str| store::game(app, id).map_or(0, |g| g.saved);
+    let (mut before, mut spent) = (0, Duration::ZERO);
+    for (n, (game, todo)) in list.iter().enumerate() {
+        let start = saved(&game.id);
+        let mut failed = false;
+        let go_on = loop {
+            if STOP.load(SeqCst) && !(PATIENT.load(SeqCst) && wait(app)) {
+                break false;
+            }
+            // A round can take hours: the user may have removed the game or wants it in full size by now.
+            if updating(game) || store::game(app, &game.id).map_or(true, |g| g.hidden || g.full) {
+                break true;
+            }
+            let turn = Turn { at: n + 1, of: list.len(), before, todo: *todo, all, spent, began: Instant::now() };
+            failed = work(app, &game.id, Action::Compress, None, &STOP, Some(&turn)).is_err();
+            spent += turn.began.elapsed();
+            if failed && playing(app) {
+                STOP.store(true, SeqCst);
+            }
+            // Interrupted: the same game again after the pause, what is done stays done.
+            if !STOP.load(SeqCst) {
+                break true;
+            }
+        };
+        let freed = saved(&game.id).saturating_sub(start);
+        sum.freed += freed;
+        sum.count += u32::from(freed > 0);
+        if !go_on {
+            break;
+        }
+        if failed {
+            sum.failed.push(game.name.clone());
+        }
+        before += todo;
+    }
+    Ok(Some(sum))
 }
 
+/// The result comes as an event: the page may have been loaded anew since the round began (another language).
 #[tauri::command]
-pub async fn storage_auto(app: AppHandle) -> Result<(u64, u32), String> {
-    tauri::async_runtime::spawn_blocking(move || squeeze_all(&app)).await.map_err(err)?
+pub async fn storage_auto(app: AppHandle, patient: bool) -> Result<(), String> {
+    let run = move || {
+        if let Some(sum) = squeeze_all(&app, patient)? {
+            app.emit("storage-done", sum).map_err(err)?;
+        }
+        Ok(())
+    };
+    tauri::async_runtime::spawn_blocking(run).await.map_err(err)?
 }
 
-/// The user switched it off.
+/// The user switched it off. The file that is being worked on is finished first, Windows cannot be interrupted there.
 #[tauri::command]
 pub fn storage_stop() {
+    CANCEL.store(true, SeqCst);
     STOP.store(true, SeqCst);
 }
 
@@ -953,7 +1087,7 @@ pub fn storage_stop() {
 pub async fn storage_run(app: AppHandle, id: String, action: Action, target: Option<String>) -> Result<u64, String> {
     let run = move || {
         make_way(None);
-        work(&app, &id, action, target, &AtomicBool::new(false))
+        work(&app, &id, action, target, &AtomicBool::new(false), None)
     };
     tauri::async_runtime::spawn_blocking(run).await.map_err(err)?
 }
@@ -1122,6 +1256,17 @@ mod tests {
         assert!(!worth(10 * GB, 7 * GB, 3 * GB, 7 * GB) && worth(12 * GB, 9 * GB, 0, 7 * GB));
         assert_eq!(time_left(Duration::from_secs(10), 25, 100), Some(30));
         assert_eq!((time_left(Duration::from_secs(1), 25, 100), time_left(Duration::from_secs(9), 0, 100)), (None, None));
+    }
+
+    #[test]
+    fn counts_a_round_across_games_and_pauses() {
+        let turn = Turn { at: 2, of: 3, before: 100, todo: 50, all: 300, spent: Duration::from_secs(10), began: Instant::now() };
+        assert_eq!(turn.round(0, 50), Round { at: 2, of: 3, done: 100, all: 300, left: Some(20) });
+        // After a pause 30 of its 50 are done already, and an update may have added files.
+        assert_eq!((turn.round(5, 20).done, turn.round(20, 20).done, turn.round(0, 80).done), (135, 150, 100));
+        // A download next to it writes a lot, the bar must not run ahead or reach the end of the file.
+        assert_eq!((within(true, (40, 70), 100), within(true, (0, 50), 100), within(false, (30, 60), 100)), (40, 25, 60));
+        assert!((90..1000).step_by(10).all(|read| (89..=100).contains(&within(true, (read, 0), 100))) && within(true, (5, 5), 0) == 0);
     }
 
     #[test]

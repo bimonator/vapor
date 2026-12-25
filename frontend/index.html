@@ -230,6 +230,7 @@
           <h2>Speicherplatz</h2>
           <div>
             <label class="switch"><span>Spiele automatisch verkleinern<small>Nur wenn es sich lohnt und gerade nichts läuft. Spielen geht ganz normal weiter</small></span><input id="squeezeSwitch" type="checkbox" role="switch"><i></i></label>
+            <div class="switch"><span>Alle Spiele jetzt verkleinern<small>Eins nach dem anderen. Startest du ein Spiel, macht Vapor Pause und danach von selbst weiter</small></span><button id="squeezeNow">Starten</button></div>
             <div class="switch" id="savedRow" hidden><span><b id="savedSum"></b><small id="savedPile"></small></span></div>
           </div>
         </div>
@@ -314,6 +315,15 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <div id="jobBar" hidden>
+    <div><b id="jobName"></b><small id="jobWhat"></small></div>
+    <div>
+      <div id="jobNumbers"></div>
+      <i class="bar" role="progressbar" aria-labelledby="jobName" aria-valuemin="0" aria-valuemax="100"><i id="jobFill"></i></i>
+    </div>
+    <button id="jobStop" class="quiet" title="Was schon kleiner ist, bleibt so">Abbrechen</button>
   </div>
 
   <footer>

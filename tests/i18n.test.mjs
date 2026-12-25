@@ -10,7 +10,7 @@ const de = load('de');
 assert.equal(t`${3} von ${'{}'}`, '3 of {}');
 assert.equal(de.t`${3} von ${5}`, '3 von 5');
 assert.equal(tr('Zu wenig Platz auf D:: 12 GB nötig, 3 GB frei'), 'Not enough space on D:: 12 GB needed, 3 GB free');
-assert.equal(t`${'Portal (2)'}: ${tr('Packe')} … ${40} %, ${'x'}`, 'Portal (2): Packing … 40%, x');
+assert.equal(t`${'Portal (2)'}: ${40} %, ${5} MB/s, noch ${'x'}`, 'Portal (2): 40%, 5 MB/s, x left');
 assert.equal(tr('error sending request'), 'error sending request');
 assert.equal(de.tr('Link nicht erlaubt'), 'Link nicht erlaubt');
 
