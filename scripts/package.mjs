@@ -1,5 +1,5 @@
 // Puts together what people download: target/Vapor-Setup.exe. Needs Inno Setup 6 (winget install JRSoftware.InnoSetup).
-// Before: cargo build --release --features tauri/custom-protocol. The three programs and their *-LICENSE.txt lie in Vapor/ (THIRD_PARTY.md says where from).
+// Before: cargo build --release --features tauri/custom-protocol. The four programs and their *-LICENSE.txt lie in Vapor/ (THIRD_PARTY.md says where from).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,6 +10,7 @@ const TOOLS = {
   legendary: '6be77857dc0a6dd33ea7442ce8b5291944ec6da53757f81ca95b57ce794baf5b',
   gogdl: 'ae91ff7fd5dab8d1231b374cfe6f4c8802cee26a20016f2f34b527df033f1861',
   viiper: '813509c17016934e0ed9349c4ff03ab1ad8ba23503aa8c3a9c1b4120f4abdd7f',
+  presentmon: '809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a',
 };
 const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 

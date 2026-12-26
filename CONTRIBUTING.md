@@ -41,6 +41,7 @@ Back, `src-tauri/src/`:
 | `info.rs`, `feeds.rs`, `market.rs` | Patch notes and achievements; news and deals; players and prices |
 | `storage.rs`, `emulators.rs`, `discover.rs`, `library.rs` | Disk space, emulators, finding emulators and ports on the PC, genres and categories |
 | `controllers.rs`, `bridge.rs`, `feel.rs` | Detection, translation to Xbox, light and triggers |
+| `shots.rs`, `perf.rs`, `running.rs` | Screenshots, numbers over the game, running games and ending them |
 | `web.rs`, `settings.rs`, `update.rs` | Shop pages inside Vapor, autostart and bug reports, update check |
 
 Front, `frontend/`: the file names mostly say it. Otherwise `stage.js` is the fan of cards, `pick.js` and `wall.js` the picks, `pads.js` the controller panel, `pet.js` and `pixels.js` the ghost and the themes.
@@ -53,7 +54,7 @@ Front, `frontend/`: the file names mostly say it. Otherwise `stage.js` is the fa
 - **Pictures** in the front go through `picture()` or `artImg()`, so a small copy is loaded and not the full one.
 - **Look:** grey and green, 2px corners, one accent. No gradients on surfaces, no glow, nothing taken from Valve.
 - **Safety:** nothing from the network or the page goes into a shell, a path or HTML unchecked. Paths to write to come from a dialog on the Rust side. Errors of the shops pass through `quiet()`, because their addresses can hold tokens.
-- **Deleting:** only folders with Vapor's own `.vapor` file and the matching game in it.
+- **Deleting:** only folders with Vapor's own `.vapor` file and the matching game in it. A folder directly in the user's game folder only goes to the recycle bin (`own_folder`).
 - **Licenses:** new parts have to fit GPL-3.0.
 
 ## Traps

@@ -100,6 +100,66 @@ $('light').onchange = e => run(() => { padLight.color = e.target.value; return s
 sendLight();
 $('firmwareBtn').onclick = () => openArticle(`https://controller.dl.playstation.net/controller/lang/${LANG === 'de' ? 'de' : 'en'}/2100004.html`);
 
+// --- choosing a key ---
+const MODS = [[2, t`Strg`], [1, 'Alt'], [4, t`Umschalt`]]; // as in RegisterHotKey
+const keyText = ([mods, code]) => [...MODS.filter(([bit]) => mods & bit).map(([, name]) => name),
+  code >= 0x70 && code <= 0x87 ? `F${code - 0x6f}` : code >= 0x60 && code <= 0x69 ? `Num ${code - 0x60}` : { 0x6a: 'Num *', 0x6b: 'Num +', 0x6d: 'Num -', 0x6e: 'Num ,', 0x6f: 'Num /' }[code] ?? String.fromCharCode(code)].join(' + ');
+/** Waits for one key press. `done` gets [mods, code], null for delete, nothing for Escape or a click elsewhere. */
+function hearKey(done) {
+  const stop = key => {
+    window.removeEventListener('keydown', hear, true);
+    window.removeEventListener('pointerdown', leave, true);
+    done(key);
+  };
+  const leave = () => stop();
+  const hear = e => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'].includes(e.key)) return;
+    const mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
+    const alone = e.keyCode >= 0x60 && e.keyCode <= 0x7b;
+    const letter = (e.keyCode >= 0x30 && e.keyCode <= 0x39) || (e.keyCode >= 0x41 && e.keyCode <= 0x5a);
+    if (e.key === 'Escape') return stop();
+    if (['Delete', 'Backspace'].includes(e.key)) return say(''), stop(null);
+    if ((alone || (letter && mods & 3)) && !(mods === 1 && e.keyCode === 0x73)) return say(''), stop([mods, e.keyCode]);
+    say(t`Nimm eine F-Taste, den Ziffernblock oder Strg und Alt mit einem Buchstaben oder einer Ziffer`);
+  };
+  window.addEventListener('keydown', hear, true);
+  setTimeout(() => window.addEventListener('pointerdown', leave, true));
+}
+
+// --- numbers over the game: the key works from the start, nothing shows or measures before it is pressed. Never advertised elsewhere ---
+const perf = JSON.parse(localStorage.getItem('perfKey')) ?? { on: true, key: [1, 0x52] }; // Alt + R
+async function sendPerf() {
+  localStorage.setItem('perfKey', JSON.stringify(perf));
+  $('perfOn').checked = perf.on;
+  $('perfKeyRow').hidden = $('perfFpsRow').hidden = !perf.on;
+  $('perfKey').textContent = keyText(perf.key);
+  const free = await invoke('perf_set', { key: perf.on ? { mods: perf.key[0], code: perf.key[1] } : null });
+  $('perfNote').textContent = free ? t`Drück sie im Spiel. Im Vollbild muss es „randlos“ sein` : t`Diese Taste benutzt schon ein anderes Programm, zum Beispiel NVIDIA. Klick und nimm eine andere`;
+  if (perf.on) await showFrames();
+}
+async function showFrames() {
+  const state = await invoke('perf_frames');
+  const asked = localStorage.getItem('perfAsked');
+  $('perfFpsRow').hidden = state === 'yes';
+  $('perfAllow').hidden = state === 'missing' || !!asked;
+  $('perfFpsNote').textContent = state === 'missing' ? t`${'presentmon.exe'} fehlt neben Vapor`
+    : asked ? t`Erlaubt. Melde dich einmal bei Windows ab und wieder an, dann zählt Vapor mit`
+    : t`Windows verlangt dafür einmal deine Erlaubnis. Vapor nimmt dich in die Gruppe „Leistungsprotokollbenutzer“ auf. Alles andere geht auch ohne`;
+}
+$('perfOn').onchange = e => run(() => { perf.on = e.target.checked; return sendPerf(); });
+$('perfAllow').onclick = () => run(async () => {
+  await invoke('perf_allow');
+  localStorage.setItem('perfAsked', 'yes');
+  await showFrames();
+});
+$('perfKey').onclick = () => {
+  $('perfKey').textContent = t`Taste drücken`;
+  hearKey(key => { if (key) perf.key = key; run(sendPerf); });
+};
+run(sendPerf);
+
 // --- the user's own game folder ---
 async function showFolder() {
   const path = await invoke('game_folder');

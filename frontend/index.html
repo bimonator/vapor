@@ -232,6 +232,15 @@
           </div>
         </div>
         <div class="setting">
+          <h2>Im Spiel</h2>
+          <div>
+            <div class="switch"><span>Screenshot<small>Liegt danach unter Bilder, Vapor. Bei Steam-Spielen macht ihn Steam</small></span><b>F12</b></div>
+            <label class="switch"><span>Leistungsanzeige<small>FPS, Grafikkarte, Prozessor und Speicher als kleine Zahlen über dem Spiel, sobald du die Taste drückst. Gemessen wird nur, solange sie zu sehen sind</small></span><input id="perfOn" type="checkbox" role="switch"><i></i></label>
+            <div class="switch" id="perfKeyRow"><span>Taste zum Ein- und Ausblenden<small id="perfNote"></small></span><button id="perfKey"></button></div>
+            <div class="switch" id="perfFpsRow"><span>FPS mitzählen<small id="perfFpsNote"></small></span><button id="perfAllow">Erlauben</button></div>
+          </div>
+        </div>
+        <div class="setting">
           <h2>Konten</h2>
           <div>
             <div id="accounts" role="status"></div>
@@ -308,6 +317,7 @@
         </div>
         <div class="playbar">
           <button id="playBtn" class="play"><svg><use href="#i-play"/></svg><span>Spielen</span></button>
+          <button id="stopBtn" class="stop" hidden>Beenden</button>
           <button id="playMore" class="play more" aria-label="Eigenschaften" title="Eigenschaften"><svg><use href="#i-cog"/></svg></button>
           <div class="stat"><span>Zuletzt gespielt</span><b id="lastPlayed"></b></div>
           <div class="stat"><svg><use href="#i-clock"/></svg><span>Spielzeit</span><b id="playtime"></b></div>
@@ -322,6 +332,13 @@
           </div>
         </div>
         <div id="links" class="links"></div>
+        <div id="shots" hidden>
+          <h3>Letzte Screenshots</h3>
+          <div class="panel">
+            <div id="shotRow"></div>
+            <div class="row"><button id="shotFolder">Ordner öffnen</button></div>
+          </div>
+        </div>
         <div class="columns">
           <div>
             <div id="featured"></div>
@@ -356,6 +373,17 @@
     <span id="status" role="status"></span>
     <span id="count"></span>
   </footer>
+
+  <dialog id="shotView" aria-label="Screenshot">
+    <img id="shotBig" alt="">
+    <div class="row">
+      <button id="shotPrev" class="quiet" aria-label="Neueres Bild" title="Neueres Bild">‹</button>
+      <small id="shotWhen"></small>
+      <button id="shotNext" class="quiet" aria-label="Älteres Bild" title="Älteres Bild">›</button>
+      <span class="grow"></span>
+      <form method="dialog"><button class="quiet">Schließen</button></form>
+    </div>
+  </dialog>
 
   <dialog id="props">
     <div class="body">

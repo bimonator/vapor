@@ -48,7 +48,7 @@ fn check(dir: &Path) -> Result<(), String> {
     let top = parts.nth(1).map(|c| c.as_os_str().to_string_lossy().to_lowercase());
     let system = ["windows", "program files", "program files (x86)", "programdata"];
     let whole = top.as_deref().is_none_or(|t| system.contains(&t) && dir.components().count() < 4 || t == "windows");
-    if !local || whole || dir.components().any(|c| c == Component::ParentDir) || !dir.is_dir() {
+    if !local || whole || crate::broad(&dir.to_string_lossy()) || dir.components().any(|c| c == Component::ParentDir) || !dir.is_dir() {
         return Err("Bitte einen Ordner wählen, in dem nur Spiele liegen".into());
     }
     Ok(())
@@ -102,6 +102,20 @@ fn key(path: &str) -> String {
 fn within(path: &str, dir: &str) -> bool {
     let (path, dir) = (key(path), key(dir));
     path == dir || path.strip_prefix(&dir).is_some_and(|rest| rest.starts_with('\\'))
+}
+
+/// The folder of a game that is nothing but a folder in the user's game folder: only those may Vapor throw away.
+/// Not a link (a moved game), and no other game of the library inside.
+fn own_folder(own: &Own, game: &Game, games: &[Game]) -> Option<PathBuf> {
+    let dir = PathBuf::from(&game.dir);
+    let direct = !own.path.is_empty() && !crate::broad(&own.path) && dir.parent().is_some_and(|p| key(&p.to_string_lossy()) == key(&own.path));
+    let shared = games.iter().any(|g| g.id != game.id && !g.hidden && (within(&g.path, &game.dir) || within(&g.dir, &game.dir)));
+    let real = fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
+    (game.source == "manual" && direct && !shared && real && !dir.ends_with("..")).then_some(dir)
+}
+
+pub fn own_dir(app: &AppHandle, game: &Game) -> Result<Option<PathBuf>, String> {
+    Ok(own_folder(&read(app)?, game, &store::games(app)?))
 }
 
 /// New games in the folder. Those another launcher already brought along stay with it.

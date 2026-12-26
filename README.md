@@ -53,10 +53,19 @@ Vapor needs little, so your games get the rest. Measured with 141 games on one W
 
 Behind a game all animations stop and Vapor gives memory back. Once you close it, nothing keeps running. Pictures are kept as small copies, and pages you have seen show their last state at once while Vapor looks for news.
 
+## In a game
+
+- **F12** takes a screenshot. It lands in **Pictures > Vapor**, and the game's page in Vapor shows the latest ones. In Steam games Steam takes it, Vapor only shows it.
+- **Alt + R** shows small numbers over the game: FPS, graphics card, processor and memory. Press it again and they are gone. Vapor measures only while you see them. For the FPS, Windows wants your permission once, under **Settings > In the game**. You can change the key or switch this off there too.
+- **Stop** next to the play button ends a running game. Save first.
+
+Both need a game in a window or in borderless full screen to be visible. In a game that runs as administrator the keys may not work.
+
 ## Removed something by accident?
 
-- **Remove from library** only hides a game. Its files stay, and **Settings > Removed games** brings it back with its play time.
-- **Uninstall** really deletes the game folder. Vapor offers it only for games it installed itself.
+- **Hide** in a game's right-click menu moves it to **Hidden games** at the bottom of the list. **Unhide** brings it back.
+- **Remove from library**, under **Properties**, takes a game out of the list. Its files stay, and **Settings > Removed games** brings it back with its play time.
+- **Uninstall** really removes the game. A folder from your own game folder goes to the recycle bin, a game that Vapor installed is deleted. Steam, Epic, GOG and Windows remove what they installed.
 - Red buttons have to be held for a moment, so a slip does nothing.
 
 ## Is my data safe?
@@ -74,6 +83,7 @@ Vapor asks other servers directly: Steam, Epic, GOG, CheapShark, GamerPower, Ste
 - **Epic and GOG without their launchers.** Sign in on the shop's own page, then install, update, start and uninstall from Vapor. Downloads can be paused and continued.
 - **Steam.** Shows owned games that are not installed, starts installs through Steam, shows achievements and play time.
 - **Game page.** Patch notes, achievements, player count and price history, links to guides and wikis.
+- **In a game.** Screenshots with F12, FPS and temperature with Alt + R, and a button that ends a running game.
 - **Disk space.** Compress a game with Windows' own compression, by hand or automatically, move it to another drive, or pack it away until you play it again. A bar shows how full the drive is, what games and programs take, and what would be free afterwards.
 - **Controllers.** Shows the right button symbols, sets light and triggers of a DualSense, and can show a PlayStation controller to a game as an Xbox one.
 - **News and deals.** Free games, offers from shops and authorised resellers, articles from game magazines. Pick your sources, hide news about AI, and let Vapor tell you when a game you watch is on sale.
@@ -106,6 +116,7 @@ Some features use separate programs. Put them into a folder `tools` next to the 
 |---|---|
 | Install from Epic | [`legendary.exe`](https://github.com/legendary-gl/legendary/releases) |
 | Install from GOG | [`gogdl.exe`](https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases) |
+| FPS over the game | [`presentmon.exe`](https://github.com/GameTechDev/PresentMon/releases) |
 | PlayStation controller as Xbox | [`viiper.exe`](https://github.com/Alia5/VIIPER/releases), and [HidHide](https://github.com/nefarius/HidHide) and [usbip-win2](https://github.com/vadimgrn/usbip-win2) installed |
 
 The downloads have longer names, rename them to the ones above. Versions and checksums are in [THIRD_PARTY.md](THIRD_PARTY.md).
@@ -122,6 +133,7 @@ Vapor is in beta. So far it has run on one PC, with Steam games and an Epic acco
 
 - installing a Steam game from Vapor, and moving or packing away large games
 - a full game download from Epic or GOG, and signing in to GOG
+- counting FPS, stopping a game that runs as administrator, and uninstalling through Steam, Epic or GOG
 - a physical controller: light, triggers and the Xbox translation
 - emulators, and importing installed games from Ubisoft, Rockstar and EA
 
@@ -188,10 +200,19 @@ Vapor braucht wenig, damit deine Spiele den Rest bekommen. Gemessen mit 141 Spie
 
 Hinter einem Spiel stehen alle Animationen still, und Vapor gibt Speicher zurück. Schließt du es, läuft nichts weiter. Bilder liegen als kleine Kopien bereit, und Seiten, die du schon offen hattest, zeigen sofort den letzten Stand, während Vapor nach Neuem schaut.
 
+## Im Spiel
+
+- **F12** macht einen Screenshot. Er liegt unter **Bilder > Vapor**, und die Seite des Spiels in Vapor zeigt die letzten. Bei Steam-Spielen macht ihn Steam, Vapor zeigt ihn nur an.
+- **Alt + R** zeigt kleine Zahlen über dem Spiel: FPS, Grafikkarte, Prozessor und Speicher. Noch einmal drücken, und sie sind weg. Gemessen wird nur, solange du sie siehst. Für die FPS will Windows einmal deine Erlaubnis, unter **Einstellungen > Im Spiel**. Dort kannst du auch die Taste ändern oder alles abschalten.
+- **Beenden** neben dem Spielen-Knopf schließt ein laufendes Spiel. Vorher speichern.
+
+Sichtbar ist beides nur, wenn das Spiel im Fenster oder randlos läuft. In Spielen, die als Administrator laufen, gehen die Tasten vielleicht nicht.
+
 ## Aus Versehen etwas entfernt?
 
-- **Aus Bibliothek entfernen** blendet ein Spiel nur aus. Die Dateien bleiben, und unter **Einstellungen > Entfernte Spiele** holst du es samt Spielzeit zurück.
-- **Deinstallieren** löscht den Spielordner wirklich. Das gibt es nur bei Spielen, die Vapor selbst installiert hat.
+- **Verstecken** im Rechtsklick-Menü schiebt ein Spiel unten in der Liste zu **Versteckte Spiele**. **Wieder anzeigen** holt es zurück.
+- **Aus Bibliothek entfernen**, unter **Eigenschaften**, nimmt ein Spiel aus der Liste. Die Dateien bleiben, und unter **Einstellungen > Entfernte Spiele** holst du es samt Spielzeit zurück.
+- **Deinstallieren** entfernt das Spiel wirklich. Ein Ordner aus deinem Spieleordner kommt in den Papierkorb, ein von Vapor installiertes Spiel wird gelöscht. Steam, Epic, GOG und Windows entfernen, was sie installiert haben.
 - Rote Knöpfe musst du kurz gedrückt halten. Ein Fehlklick macht also nichts.
 
 ## Sind meine Daten sicher?
@@ -261,10 +282,19 @@ Para remover, abra **Configurações > Aplicativos** no Windows e desinstale o V
 
 Com 141 jogos em um PC com Windows 11, o Vapor usa cerca de 160 MB de memória em uso e cerca de 100 MB parado, com quase 0% de CPU. Atrás de um jogo, todas as animações param. Depois de fechado, nada continua rodando.
 
+## Durante o jogo
+
+- **F12** tira uma captura de tela. Ela fica em **Imagens > Vapor**, e a página do jogo no Vapor mostra as últimas. Nos jogos da Steam, quem captura é a Steam.
+- **Alt + R** mostra números pequenos sobre o jogo: FPS, placa de vídeo, processador e memória. Aperte de novo para esconder. Para o FPS, o Windows pede sua permissão uma vez, em **Settings > In the game**. Lá você também troca a tecla ou desliga tudo.
+- **Stop**, ao lado do botão de jogar, fecha o jogo. Salve antes.
+
+O jogo precisa estar em janela ou em tela cheia sem bordas.
+
 ## Removeu algo sem querer?
 
-- **Remove from library** só esconde o jogo. Os arquivos ficam, e **Settings > Removed games** traz ele de volta com o tempo de jogo.
-- **Uninstall** apaga mesmo a pasta do jogo. Só existe para jogos que o próprio Vapor instalou.
+- **Hide**, no menu do botão direito, leva o jogo para **Hidden games**, no fim da lista. **Unhide** traz de volta.
+- **Remove from library**, em **Properties**, tira o jogo da lista. Os arquivos ficam, e **Settings > Removed games** traz ele de volta com o tempo de jogo.
+- **Uninstall** remove o jogo de verdade. Uma pasta da sua pasta de jogos vai para a lixeira, um jogo instalado pelo Vapor é apagado. Steam, Epic, GOG e Windows removem o que instalaram.
 - Botões vermelhos precisam ser segurados por um instante, então um clique errado não faz nada.
 
 ## Meus dados estão seguros?
@@ -326,10 +356,19 @@ Para quitarlo, abre **Configuración > Aplicaciones** en Windows y desinstala Va
 
 Con 141 juegos en un PC con Windows 11, Vapor ocupa unos 160 MB de memoria en uso y unos 100 MB en reposo, con casi 0 % de CPU. Detrás de un juego se paran todas las animaciones. Una vez cerrado, no queda nada en marcha.
 
+## Durante el juego
+
+- **F12** hace una captura. Se guarda en **Imágenes > Vapor**, y la página del juego en Vapor muestra las últimas. En los juegos de Steam la hace Steam.
+- **Alt + R** muestra números pequeños sobre el juego: FPS, tarjeta gráfica, procesador y memoria. Púlsalo otra vez para ocultarlos. Para los FPS, Windows pide tu permiso una vez, en **Settings > In the game**. Allí también cambias la tecla o lo desactivas.
+- **Stop**, junto al botón de jugar, cierra el juego. Guarda antes.
+
+El juego tiene que estar en ventana o en pantalla completa sin bordes.
+
 ## ¿Has quitado algo sin querer?
 
-- **Remove from library** solo oculta el juego. Sus archivos se quedan, y **Settings > Removed games** lo recupera con su tiempo de juego.
-- **Uninstall** borra de verdad la carpeta del juego. Solo existe para juegos que instaló el propio Vapor.
+- **Hide**, en el menú del botón derecho, lleva el juego a **Hidden games**, al final de la lista. **Unhide** lo recupera.
+- **Remove from library**, en **Properties**, quita el juego de la lista. Sus archivos se quedan, y **Settings > Removed games** lo recupera con su tiempo de juego.
+- **Uninstall** quita el juego de verdad. Una carpeta de tu carpeta de juegos va a la papelera, un juego instalado por Vapor se borra. Steam, Epic, GOG y Windows quitan lo que instalaron.
 - Los botones rojos hay que mantenerlos pulsados un momento, así que un clic por error no hace nada.
 
 ## ¿Están seguros mis datos?
@@ -391,10 +430,19 @@ Per rimuoverlo, apri **Impostazioni > App** in Windows e disinstalla Vapor come 
 
 Con 141 giochi su un PC con Windows 11, Vapor usa circa 160 MB di memoria durante l'uso e circa 100 MB a riposo, con quasi lo 0% di CPU. Dietro a un gioco tutte le animazioni si fermano. Una volta chiuso, non resta nulla in esecuzione.
 
+## Durante il gioco
+
+- **F12** fa uno screenshot. Finisce in **Immagini > Vapor**, e la pagina del gioco in Vapor mostra gli ultimi. Nei giochi Steam lo fa Steam.
+- **Alt + R** mostra piccoli numeri sopra il gioco: FPS, scheda video, processore e memoria. Premi di nuovo per nasconderli. Per gli FPS Windows chiede il tuo permesso una volta, in **Settings > In the game**. Lì puoi anche cambiare il tasto o disattivare tutto.
+- **Stop**, accanto al pulsante per giocare, chiude il gioco. Prima salva.
+
+Il gioco deve essere in finestra o a schermo intero senza bordi.
+
 ## Hai rimosso qualcosa per sbaglio?
 
-- **Remove from library** nasconde soltanto il gioco. I file restano, e **Settings > Removed games** lo riporta indietro con il suo tempo di gioco.
-- **Uninstall** elimina davvero la cartella del gioco. C'è solo per i giochi installati da Vapor stesso.
+- **Hide**, nel menu del tasto destro, sposta il gioco in **Hidden games**, in fondo alla lista. **Unhide** lo riporta indietro.
+- **Remove from library**, in **Properties**, toglie il gioco dalla lista. I file restano, e **Settings > Removed games** lo riporta indietro con il suo tempo di gioco.
+- **Uninstall** rimuove davvero il gioco. Una cartella della tua cartella dei giochi va nel cestino, un gioco installato da Vapor viene eliminato. Steam, Epic, GOG e Windows rimuovono ciò che hanno installato.
 - I pulsanti rossi vanno tenuti premuti per un momento, quindi un clic sbagliato non fa nulla.
 
 ## I miei dati sono al sicuro?

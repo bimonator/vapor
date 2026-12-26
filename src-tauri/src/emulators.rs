@@ -561,6 +561,20 @@ fn finished(id: &str) {
     }
 }
 
+/// (game id, emulator program) of the emulated games that run.
+pub fn playing(app: &AppHandle) -> Vec<(String, String)> {
+    let ids = RUNNING.lock().map(|r| r.clone()).unwrap_or_default();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let (Ok(games), Ok(emulators)) = (crate::store::games(app), emulators(app.clone())) else { return Vec::new() };
+    games
+        .into_iter()
+        .filter(|g| ids.contains(&g.id))
+        .filter_map(|g| Some((g.id, emulators.iter().find(|e| e.id == g.emulator)?.exe.clone())))
+        .collect()
+}
+
 /// The process search cannot tell the games of one emulator apart, so the started process itself is watched.
 fn watch(app: AppHandle, id: String, mut child: Child) {
     let mut seconds = 0;

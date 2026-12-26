@@ -240,7 +240,7 @@ async function watchInstalls() {
 
 function visibleGames() {
   const needle = $('filter').value.toLowerCase();
-  return games.filter(g => g.name.toLowerCase().includes(needle) && fits(g, chosen)).sort(byName);
+  return games.filter(g => !g.shelved && g.name.toLowerCase().includes(needle) && fits(g, chosen)).sort(byName);
 }
 
 function sidebarRow(g) {
@@ -248,9 +248,10 @@ function sidebarRow(g) {
   const face = g.icon ?? g.cover ? artImg(g.icon ?? g.cover, 20, { className: 'icon' }) : letter();
   face.onerror = () => face.replaceWith(letter());
   const recent = Date.now() / 1000 - g.last_played < 14 * 86400;
+  const on = running.has(g.id);
   return el('button', {
-    className: `row-game${g.id === current ? ' selected' : ''}${recent ? ' recent' : ''}${g.missing ? ' missing' : ''}`,
-    title: g.missing ? t`${g.name}, nicht installiert` : recent ? `${g.name}\n${t`In den letzten 14 Tagen gespielt`}` : g.name,
+    className: `row-game${g.id === current ? ' selected' : ''}${recent ? ' recent' : ''}${g.missing ? ' missing' : ''}${on ? ' running' : ''}`,
+    title: on ? t`${g.name} läuft` : g.missing ? t`${g.name}, nicht installiert` : recent ? `${g.name}\n${t`In den letzten 14 Tagen gespielt`}` : g.name,
     onclick: () => show(g.id),
     onpointerenter: () => preload(g),
     oncontextmenu: e => gameMenu(e, g),
@@ -259,22 +260,26 @@ function sidebarRow(g) {
 
 function renderSidebar() {
   const found = visibleGames();
-  const group = (title, list, { own = false, key = title, half = false, parts = null } = {}) => {
+  const needle = $('filter').value.toLowerCase();
+  const stowed = games.filter(g => g.shelved && g.name.toLowerCase().includes(needle)).sort(byName);
+  const group = (title, list, { own = false, key = title, half = false, parts = null, shut = closed.has(key) } = {}) => {
     if (!list.length) return [];
     const button = el('button', {
-      className: `group${closed.has(key) ? ' closed' : ''}${half ? ' half' : ''}`,
-      ariaExpanded: String(!closed.has(key)),
+      className: `group${shut ? ' closed' : ''}${half ? ' half' : ''}`,
+      ariaExpanded: String(!shut),
       onclick: () => fold(key),
     }, icon('chevron'), el('span', { textContent: title }), el('small', { textContent: tally(list, half) }));
     const edit = () => el('button', { className: 'dots', ariaLabel: t`Kategorie ${title} bearbeiten`, title: t`Bearbeiten`, onclick: () => editCategory(title) }, icon('dots'));
     const head = own ? el('div', { className: 'group-own' }, button, edit()) : button;
-    if (closed.has(key)) return [head];
+    if (shut) return [head];
     return [head, ...(parts ? parts.flatMap(([name, games, key]) => group(name, games, { key, half: true })) : list.map(sidebarRow))];
   };
   $('list').replaceChildren(
     ...group(t`Favoriten`, found.filter(g => g.favorite)),
     ...categories(found).flatMap(name => group(name, found.filter(g => g.categories.includes(name)), { own: true })),
-    ...shelves(found).flatMap(([title, list]) => group(title, list, { parts: halves(title, list) })));
+    ...shelves(found).flatMap(([title, list]) => group(title, list, { parts: halves(title, list) })),
+    // Closed until opened, the other way round than the rest.
+    ...group(t`Versteckte Spiele`, stowed, { key: 'shelved open', shut: !closed.has('shelved open') && !needle, parts: null }));
 }
 
 function card(g) {
@@ -327,7 +332,8 @@ function render() {
   $('backdrop').hidden = $('glow').hidden = document.querySelector('aside').hidden = !!tab;
   $('homeBtn').classList.toggle('selected', !current);
   renderNav();
-  $('count').textContent = games.some(g => g.missing) ? t`${tally(games)} Spielen installiert` : t`${tally(games)} Spiele`;
+  const shown = games.filter(g => !g.shelved);
+  $('count').textContent = shown.some(g => g.missing) ? t`${tally(shown)} Spielen installiert` : t`${tally(shown)} Spiele`;
   renderFilter();
   renderSidebar();
   if (current) renderPage();
@@ -351,6 +357,22 @@ async function ahead(change, task) {
   render();
   try { await task(); } finally { await refresh(); }
 }
+
+// Games that run right now (running.rs).
+let running = new Set();
+function setRunning(ids) {
+  running = new Set(ids);
+  renderSidebar();
+  if (current) showRunning();
+}
+listen('running', ({ payload }) => setRunning(payload));
+
+const stopGame = g => run(async () => {
+  if (!await confirm(t`${g.name} beenden? Nicht gespeicherter Fortschritt geht verloren.`)) return;
+  say(t`Beende ${g.name} …`);
+  await invoke('stop_game', { id: g.id });
+  say(t`${g.name} ist beendet`);
+});
 
 // A history entry is a game id, null for home, 'pick', 'news', 'settings', or the address of a Steam page.
 function goTo(entry) {

@@ -31,6 +31,8 @@ pub struct Game {
     pub favorite: bool,
     /// Removed by the user; kept so the next import does not bring it back.
     pub hidden: bool,
+    /// Hidden by the user: still in the library, listed apart.
+    pub shelved: bool,
     /// Seconds.
     pub playtime: u64,
     /// Unix seconds, 0 = never.

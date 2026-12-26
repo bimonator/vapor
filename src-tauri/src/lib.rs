@@ -1,4 +1,4 @@
-//! Library commands. art.rs images, bridge.rs PlayStation controllers as Xbox ones, controllers.rs connected controllers, discover.rs emulators and ports on this PC, emulators.rs emulated games, feeds.rs gaming news and offers, folder.rs the user's own game folder, feel.rs light and triggers of the controller, steam.rs Steam files, launchers.rs import, info.rs news and achievements, library.rs genres, categories and folders, market.rs players and prices, retro.rs console covers, settings.rs autostart and bug report, storage.rs disk space, thumbs.rs small copies of the pictures, update.rs new versions, web.rs pages shown inside the launcher.
+//! Library commands. art.rs images, bridge.rs PlayStation controllers as Xbox ones, controllers.rs connected controllers, discover.rs emulators and ports on this PC, emulators.rs emulated games, feeds.rs gaming news and offers, folder.rs the user's own game folder, feel.rs light and triggers of the controller, steam.rs Steam files, launchers.rs import, info.rs news and achievements, library.rs genres, categories and folders, market.rs players and prices, perf.rs numbers over the game, retro.rs console covers, running.rs running games and ending them, settings.rs autostart and bug report, shots.rs screenshots with F12, storage.rs disk space, thumbs.rs small copies of the pictures, update.rs new versions, web.rs pages shown inside the launcher.
 mod accounts;
 mod art;
 mod bridge;
@@ -13,8 +13,11 @@ mod launchers;
 mod library;
 mod loader;
 mod market;
+mod perf;
 mod retro;
+mod running;
 mod settings;
+mod shots;
 mod steam;
 mod storage;
 mod store;
@@ -65,6 +68,14 @@ fn win(path: &str) -> String {
     path.replace('/', r"\").to_lowercase().trim_end_matches('\\').to_string()
 }
 
+/// A whole drive, the user's own folder, Program Files and what lies above them: never the folder of one game.
+/// A broken launcher entry could name them, and then every program would count as the game.
+fn broad(dir: &str) -> bool {
+    let dir = win(dir);
+    let homes = ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "SystemRoot", "OneDrive"];
+    !dir.contains('\\') || homes.iter().filter_map(|h| std::env::var(h).ok()).any(|h| format!("{}\\", win(&h)).starts_with(&format!("{dir}\\")))
+}
+
 /// Does this process belong to the game? Install folder if known, else the exe's folder,
 /// unless that is a collection folder like Downloads, then only the exe itself.
 fn runs(game: &Game, exe: &str) -> bool {
@@ -78,7 +89,7 @@ fn runs(game: &Game, exe: &str) -> bool {
             dir = parent;
         }
     }
-    (!game.path.is_empty() && exe == win(&game.path)) || (!dir.is_empty() && exe.starts_with(&format!("{dir}\\")))
+    (!game.path.is_empty() && exe == win(&game.path)) || (!broad(&dir) && exe.starts_with(&format!("{dir}\\")))
 }
 
 /// A moved game is listed twice: Windows may report its processes under the link or the real folder.
@@ -203,6 +214,15 @@ fn remove_game(app: AppHandle, id: String) -> Result<(), String> {
     })
 }
 
+/// Out of sight, but still in the library: the sidebar keeps them in a group of their own.
+#[tauri::command]
+fn shelve(app: AppHandle, id: String, on: bool) -> Result<(), String> {
+    change_games(&app, |games| {
+        find(games, &id)?.shelved = on;
+        Ok(())
+    })
+}
+
 /// (id, name) of the games the user took out of the library.
 #[tauri::command]
 fn removed_games(app: AppHandle) -> Result<Vec<(String, String)>, String> {
@@ -278,6 +298,43 @@ fn launch_game(app: AppHandle, id: String) -> Result<Option<String>, String> {
     })?;
     played(&app)?;
     Ok(pad)
+}
+
+/// Takes a game off the PC the way it came. Returns who does it: "steam", "gog", "epic" and "windows" were opened,
+/// "folder" is a game in the own game folder, which goes to the recycle bin when called again with `trash`.
+/// Games that Vapor installed itself go through loader_remove.
+#[tauri::command(async)]
+fn uninstall_game(app: AppHandle, id: String, trash: bool) -> Result<&'static str, String> {
+    let game = store::game(&app, &id)?;
+    let failed = |e| format!("Ließ sich nicht öffnen: {e}");
+    if let (true, Some(steam_id)) = (game.source == "steam", game.steam_id) {
+        open_uri(&format!("steam://uninstall/{steam_id}")).spawn().map_err(failed)?;
+        return Ok("steam");
+    }
+    if let Some(dir) = folder::own_dir(&app, &game)? {
+        if !trash {
+            return Ok("folder");
+        }
+        if running::running_games().contains(&id) {
+            return Err("Das Spiel läuft gerade.".into());
+        }
+        if storage::busy(&id) || !game.archive.is_empty() {
+            return Err("Das Spiel ist eingepackt oder wird gerade bearbeitet. Bitte erst entpacken.".into());
+        }
+        library::recycle(&dir)?;
+        change_games(&app, |games| {
+            find(games, &id)?.missing = true;
+            Ok(())
+        })?;
+        return Ok("folder");
+    }
+    let (who, uri) = match game.source.as_str() {
+        "epic" => ("epic", "com.epicgames.launcher://library".to_string()),
+        "gog" if game.shop_id.chars().all(|c| c.is_ascii_digit()) => ("gog", format!("goggalaxy://openGameView/{}", game.shop_id)),
+        _ => ("windows", "ms-settings:appsfeatures".to_string()),
+    };
+    open_uri(&uri).spawn().map_err(failed)?;
+    Ok(who)
 }
 
 /// Steam loads the game by itself: into the given library folder, or into its default one. With `ask` it opens its own window instead.
@@ -360,6 +417,8 @@ pub fn run() {
             let handle = app.handle().clone();
             let feeling = handle.clone();
             std::thread::spawn(move || feel::keep(&feeling));
+            shots::start(handle.clone());
+            running::start(handle.clone());
             std::thread::spawn(move || {
                 bridge::end(&handle); // left over from a crash
                 loader::tidy(&handle);
@@ -377,6 +436,16 @@ pub fn run() {
             bring_back,
             launch_game,
             install_game,
+            perf::perf_set,
+            perf::perf_frames,
+            perf::perf_allow,
+            running::running_games,
+            running::stop_game,
+            shelve,
+            uninstall_game,
+            shots::shots,
+            shots::shots_open,
+            shots::shot_words,
             web::thrifty,
             web::web_open,
             web::web_bounds,
@@ -480,6 +549,10 @@ mod tests {
     #[test]
     fn matches_running_processes() {
         let dir = Game { dir: "D:/Epic/Game".into(), ..Game::default() };
+        for wide in [r"C:\\", "C:", r"C:\Users", &std::env::var("USERPROFILE").unwrap(), &std::env::var("ProgramFiles").unwrap()] {
+            let game = Game { dir: wide.into(), ..Game::default() };
+            assert!(!runs(&game, &format!(r"{}\a\b.exe", win(wide))), "{wide}");
+        }
         assert!(runs(&dir, r"d:\epic\game\bin\x.exe") && !runs(&dir, r"D:\Epic\GameTwo\x.exe"));
         let loose = Game { path: r"C:\Users\a\Downloads\g.exe".into(), ..Game::default() };
         assert!(runs(&loose, r"C:\Users\a\Downloads\g.exe") && !runs(&loose, r"C:\Users\a\Downloads\other.exe"));

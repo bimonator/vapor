@@ -129,16 +129,24 @@ const chooseMods = g => run(async () => {
 });
 
 /** Deletes a game Vapor installed: says first what goes and how big it is. */
-function askDrop(g) {
+function askDrop(g, trash = false) {
   $('dropName').textContent = t`${g.name} deinstallieren?`;
-  const text = size => { $('dropText').textContent = t`Der ganze Ordner wird gelöscht, auch Mods und Spielstände darin: ${g.dir}` + (size ? ` (${gb(size)})` : ''); };
+  const text = size => { $('dropText').textContent = (trash ? t`Der ganze Ordner kommt in den Papierkorb, auch Mods und Spielstände darin: ${g.dir}` : t`Der ganze Ordner wird gelöscht, auch Mods und Spielstände darin: ${g.dir}`) + (size ? ` (${gb(size)})` : ''); };
   text(0);
   invoke('storage_info', { id: g.id }).then(info => text(info.size), () => {});
   const yes = el('button', { textContent: t`Deinstallieren` });
-  holdable(yes, () => { $('dropAsk').close(); run(async () => { await invoke('loader_remove', { id: g.id }); await refresh(); say(t`${g.name} ist gelöscht`); }, t`Lösche ${g.name} …`); });
+  const drop = () => trash ? invoke('uninstall_game', { id: g.id, trash: true }) : invoke('loader_remove', { id: g.id });
+  holdable(yes, () => { $('dropAsk').close(); run(async () => { await drop(); await refresh(); say(t`${g.name} ist gelöscht`); }, t`Lösche ${g.name} …`); });
   $('dropYes').replaceChildren(yes);
   $('dropAsk').showModal();
 }
+
+const UNINSTALLER = { steam: 'Steam', epic: 'Epic Games Launcher', gog: 'GOG Galaxy' };
+const uninstall = g => run(async () => {
+  const who = await invoke('uninstall_game', { id: g.id, trash: false });
+  if (who === 'folder') return askDrop(g, true);
+  say(who === 'windows' ? t`Deinstalliere das Spiel in den Windows-Einstellungen` : t`${UNINSTALLER[who]} übernimmt das Deinstallieren`);
+});
 
 function gameMenu(e, g) {
   e.preventDefault();
@@ -164,17 +172,20 @@ function gameMenu(e, g) {
     ...(g.loader ? [
       line(),
       loader.running?.id === g.id ? item(t`Update anhalten`, () => stopLoad(g, false)) : item(t`Nach Update suchen`, () => beginLoad(g)),
-      item(t`Deinstallieren`, () => askDrop(g))] : [])];
+      item(t`Deinstallieren`, () => askDrop(g))]
+      : g.source === 'emulator' ? [] : [line(), item(t`Deinstallieren`, () => uninstall(g))])];
+  const shelve = () => run(() => ahead(x => x.id === g.id ? { ...x, shelved: !g.shelved } : x, () => invoke('shelve', { id: g.id, on: !g.shelved })));
   menu.replaceChildren(
+    ...(running.has(g.id) ? [item(t`Spiel beenden`, () => stopGame(g)), line()] : []),
     ...files,
     line(),
     el('small', { textContent: t`Kategorien` }),
     el('div', { className: 'menu-cats' }, ...categories(games).map(name => item(name, () => toggle(name), g.categories.includes(name)))),
     item(t`Neue Kategorie`, () => editCategory(null, g.id)),
     line(),
-    item(t`Eigenschaften`, () => { if (current !== g.id) show(g.id); openProps(); }),
-    line(),
-    holdable(el('button', { textContent: t`Aus Bibliothek entfernen`, title: t`Die Dateien bleiben auf der Platte. Zurückholen geht in den Einstellungen` }), () => { menu.hidePopover(); removeGame(g.id); }));
+    item(g.shelved ? t`Wieder anzeigen` : t`Verstecken`, shelve),
+    // Removing lives in the properties only: hiding is what most want.
+    item(t`Eigenschaften`, () => { if (current !== g.id) show(g.id); openProps(); }));
   // The three dots open below themselves (styles.css), a right click at the pointer.
   const free = e.type === 'contextmenu' && e.clientX;
   menu.classList.toggle('free', !!free);

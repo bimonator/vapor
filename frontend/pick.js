@@ -11,7 +11,7 @@ const MOODS = [
   [t`Mit Freunden`, ['multi', 'coop']],
 ];
 /** Ready to play: here and not packed. */
-const ready = () => games.filter(g => !g.missing && !g.archive);
+const ready = () => games.filter(g => !g.missing && !g.archive && !g.shelved);
 const inMood = keys => ready().filter(g => !keys || g.labels.some(label => keys.includes(label)));
 
 let pile = []; // the games on the stack, the top one first

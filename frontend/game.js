@@ -45,6 +45,7 @@ function renderPage() {
   $('playtime').textContent = formatTime(g.playtime);
   $('playBtn').lastElementChild.textContent = g.archive ? t`Entpacken` : t`Spielen`;
   showLoading($('playBtn'), g);
+  showRunning();
   $('playBtn').querySelector('use').setAttribute('href', g.missing ? '#i-download' : '#i-play');
   $('favBtn').classList.toggle('on', g.favorite);
   $('storeBtn').hidden = !g.steam_id;
@@ -56,6 +57,18 @@ function renderPage() {
   const rows = [[t`Konsole`, systemName(g)], ['Launcher', g.source === 'emulator' ? emuName(g) : SOURCES[g.source]], [g.source === 'emulator' ? t`Spieldatei` : t`Ordner`, g.dir || g.path]];
   $('info').replaceChildren(...rows.filter(r => r[1]).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]));
 }
+
+/** While the game runs the play button says so, and the one beside it ends the game. */
+function showRunning() {
+  const g = currentGame();
+  if (!g || g.missing) return $('stopBtn').hidden = true;
+  const on = running.has(g.id);
+  $('stopBtn').hidden = !on;
+  $('playBtn').disabled = on;
+  $('playBtn').classList.toggle('running', on);
+  $('playBtn').lastElementChild.textContent = on ? t`Läuft` : g.archive ? t`Entpacken` : t`Spielen`;
+}
+$('stopBtn').onclick = () => stopGame(currentGame());
 
 // --- news and achievements ---
 
@@ -95,6 +108,8 @@ async function loadExtras() {
   $('market').replaceChildren();
   lookForPads().catch(() => {});
   const still = () => id === current;
+  $('shots').hidden = true;
+  loadShots();
   paintTwice(`market ${id} ${LANG}`, invoke('market', { id, lang: LANG, country: FEED_COUNTRY }), still, renderMarket); // no numbers, no panel
   loadStorage();
   // Games that are not installed arrive with a cover only.
@@ -149,6 +164,41 @@ function renderNews(list) {
     ? rest.flatMap(n => [el('h3', { textContent: day(n.date) }), newsItem(n, g.hero)])
     : [el('h3', { textContent: t`Neuigkeiten und Updates` }), el('div', { className: 'panel muted', textContent: t`Keine Neuigkeiten zu diesem Spiel gefunden.` })]));
 }
+
+// --- screenshots: F12 in the game (shots.rs), Steam's own for Steam games ---
+
+let shots = [];
+let shotAt = 0;
+
+async function loadShots() {
+  const id = current;
+  if (!id) return;
+  const list = await invoke('shots', { id }).catch(() => []); // no Steam, no folder: no panel
+  if (id !== current) return;
+  shots = list;
+  $('shots').hidden = !list.length;
+  $('shotRow').replaceChildren(...list.slice(0, 8).map((s, i) => el('button', { ariaLabel: t`Screenshot vom ${day(s.taken)}`, onclick: () => showShot(i) },
+    el('img', { src: convertFileSrc(s.thumb), alt: '', loading: 'lazy' }))));
+}
+
+function showShot(i) {
+  shotAt = Math.max(0, Math.min(shots.length - 1, i));
+  const shot = shots[shotAt];
+  $('shotBig').src = convertFileSrc(shot.full);
+  $('shotWhen').textContent = `${day(shot.taken)} · ${shotAt + 1}/${shots.length}`;
+  $('shotPrev').disabled = shotAt === 0;
+  $('shotNext').disabled = shotAt === shots.length - 1;
+  if (!$('shotView').open) $('shotView').showModal();
+}
+
+$('shotPrev').onclick = () => showShot(shotAt - 1);
+$('shotNext').onclick = () => showShot(shotAt + 1);
+$('shotView').onkeydown = e => ({ ArrowLeft: () => showShot(shotAt - 1), ArrowRight: () => showShot(shotAt + 1) })[e.key]?.();
+$('shotView').onclose = () => $('shotBig').removeAttribute('src'); // a full picture is big, do not keep it
+$('shotFolder').onclick = () => run(() => invoke('shots_open', { id: current }));
+listen('shots-changed', ({ payload }) => payload === current && loadShots());
+window.addEventListener('focus', loadShots); // Steam writes its pictures without telling
+invoke('shot_words', { saved: t`Screenshot gespeichert`, failed: t`Screenshot fehlgeschlagen` });
 
 // --- both columns on the same lines ---
 
@@ -301,7 +351,7 @@ const save = changes => {
 const play = (id, button) => run(async () => {
   button.disabled = true;
   button.classList.add('starting');
-  setTimeout(() => { button.disabled = false; button.classList.remove('starting'); }, 2400);
+  setTimeout(() => { button.disabled = button === $('playBtn') && running.has(current); button.classList.remove('starting'); }, 2400);
   say(t`${games.find(g => g.id === id)?.name} wird gestartet …`);
   const pad = await invoke('launch_game', { id });
   await refresh();
@@ -455,4 +505,5 @@ const showKeyHint = async () => { $('keyHint').hidden = await invoke('has_sgdb_k
 $('keyHintBtn').onclick = () => { $('props').close(); show('settings'); $('key').focus(); };
 
 const loaded = run(refresh);
+loaded.then(() => invoke('running_games')).then(setRunning);
 loaded.then(importAll).then(greetUpdate);

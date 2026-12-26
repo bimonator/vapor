@@ -724,3 +724,23 @@ dialog .choice { min-height: 0; padding: 0; aspect-ratio: var(--shape); backgrou
 .away *, .away *::before, .away *::after { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) { :root, *, ::before, ::after { transition: none !important; animation: none !important; } }
+
+/* screenshots on the game page: pictures have no corners, the dialog is as wide as the picture allows */
+#shots { max-width: 1600px; padding: 0 32px; }
+#shots > h3 { color: color-mix(in oklab, var(--text) 82%, transparent); }
+#shotRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 8px; }
+#shotRow button { padding: 0; aspect-ratio: 16 / 9; border-radius: 0; background: var(--bg); }
+#shotRow button:hover { outline: 2px solid var(--accent); }
+#shotRow img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#shotView { width: min(1600px, 92vw); max-height: 92vh; padding: 0; }
+#shotBig { display: block; width: 100%; max-height: calc(92vh - 48px); object-fit: contain; background: #000; }
+#shotView .row { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 8px; }
+
+/* a game that runs: said on the play button, ended beside it, marked in the sidebar */
+.play.running, .play.running:is(:hover, :focus-visible) { background: var(--raised); color: var(--accent-high); box-shadow: inset 0 0 0 1px var(--edge); cursor: default; }
+/* the same gap on both sides of it: that of .play.more */
+.stop { height: 48px; margin-left: -6px; padding: 0 20px; border: 1px solid var(--edge); color: var(--text); }
+.stop:hover { background: var(--danger); border-color: transparent; }
+.play.running ~ .play.more { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge); }
+.row-game.running { color: var(--accent-high); }
+.row-game.running::after { content: ""; width: 8px; height: 8px; margin-right: 4px; flex: none; background: var(--accent); }

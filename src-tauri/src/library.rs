@@ -136,6 +136,25 @@ pub fn open_folder(app: AppHandle, id: String, mods: bool) -> Result<(), String>
     if !dir.is_absolute() || !dir.is_dir() {
         return Err(format!("Ordner nicht gefunden: {}", dir.display()));
     }
+    explore(&dir)
+}
+
+/// Into the recycle bin. Windows asks itself if the folder is too big for it and would be gone for good.
+pub fn recycle(dir: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW};
+    // The list of paths ends with two zeros.
+    let from: Vec<u16> = dir.as_os_str().encode_wide().chain([0, 0]).collect();
+    let mut order = SHFILEOPSTRUCTW { wFunc: FO_DELETE, pFrom: from.as_ptr(), fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING) as u16, ..Default::default() };
+    // SAFETY: `from` outlives the call.
+    let code = unsafe { SHFileOperationW(&mut order) };
+    if code != 0 || order.fAnyOperationsAborted != 0 || dir.exists() {
+        return Err("Nicht gelöscht. Läuft noch etwas aus dem Ordner?".into());
+    }
+    Ok(())
+}
+
+pub fn explore(dir: &Path) -> Result<(), String> {
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
     // Quoted by hand: the Explorer splits an unquoted path at commas. Windows allows no quotes in names.
     let quoted = format!("\"{}\"", dir.to_string_lossy().replace('/', r"\"));

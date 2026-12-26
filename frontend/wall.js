@@ -35,7 +35,7 @@ function clearWall() {
 }
 
 async function renderWall() {
-  const list = games.filter(g => (g.hero || g.cover) && !g.hidden);
+  const list = games.filter(g => (g.hero || g.cover) && !g.hidden && !g.shelved);
   const key = list.map(g => g.id + g.hero + g.logo).join();
   if (key === wallKey) return;
   wallKey = key;
