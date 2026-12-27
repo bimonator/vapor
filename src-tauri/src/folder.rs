@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 /// A folder that changed just now may still be copied or unpacked.
 const SETTLED: Duration = Duration::from_secs(30);
@@ -169,6 +169,68 @@ fn mark_gone(own: &Own, games: &mut [Game]) -> bool {
     changed
 }
 
+/// Where a game lies now that was moved along with the game folder: a folder of the same name that holds the same program.
+fn moved_to(own: &Own, game: &Game) -> Option<(PathBuf, PathBuf)> {
+    // As long as the old folder is there it is a copy, not a move.
+    if game.source != "manual" || game.dir.is_empty() || !game.archive.is_empty() || storage::busy(&game.id) || Path::new(&game.dir).exists() {
+        return None;
+    }
+    let dir = Path::new(&own.path).join(Path::new(&game.dir).file_name()?);
+    let path = dir.join(Path::new(&game.path).strip_prefix(&game.dir).ok()?);
+    path.is_file().then_some((dir, path))
+}
+
+/// Two entries of one game become the first one, nothing that was collected gets lost.
+fn merge(game: &mut Game, mut twin: Game) {
+    game.playtime += twin.playtime;
+    game.starts += twin.starts;
+    game.last_played = game.last_played.max(twin.last_played);
+    game.favorite |= twin.favorite;
+    game.shelved |= twin.shelved;
+    // Removed stays removed only if the user removed both.
+    game.hidden &= twin.hidden;
+    for category in twin.categories.drain(..) {
+        if !game.categories.contains(&category) {
+            game.categories.push(category);
+        }
+    }
+    for (mine, theirs) in [(&mut game.cover, &mut twin.cover), (&mut game.hero, &mut twin.hero), (&mut game.logo, &mut twin.logo), (&mut game.icon, &mut twin.icon)] {
+        if mine.is_none() {
+            *mine = theirs.take();
+        }
+    }
+    store::remove_art(&twin); // only the pictures that were not taken over
+}
+
+/// A moved game keeps its entry with play time and pictures. An entry that a look into the new folder already made for it goes into that one.
+fn follow(own: &Own, games: &mut Vec<Game>) -> bool {
+    let mut moved = HashSet::new();
+    for game in games.iter_mut() {
+        let Some((dir, path)) = moved_to(own, game) else { continue };
+        if let Ok(rest) = Path::new(&game.mods).strip_prefix(&game.dir) {
+            game.mods = dir.join(rest).to_string_lossy().into_owned();
+        }
+        game.dir = dir.to_string_lossy().into_owned();
+        game.path = path.to_string_lossy().into_owned();
+        game.missing = false;
+        moved.insert(key(&game.dir));
+    }
+    for dir in &moved {
+        let same = |g: &Game| g.source == "manual" && key(&g.dir) == *dir;
+        let Some(first) = games.iter().position(same) else { continue };
+        let mut i = first + 1;
+        while i < games.len() {
+            if same(&games[i]) {
+                let twin = games.remove(i);
+                merge(&mut games[first], twin);
+            } else {
+                i += 1;
+            }
+        }
+    }
+    !moved.is_empty()
+}
+
 /// Looks into the folder. Returns how many games are new; their pictures come with import_games.
 #[tauri::command]
 pub async fn scan_folder(app: AppHandle) -> Result<usize, String> {
@@ -184,11 +246,13 @@ pub async fn scan_folder(app: AppHandle) -> Result<usize, String> {
     };
     let games = store::games(&app)?;
     let mut copy = games.clone();
-    if fresh(&own, &games, settled).is_empty() && !adopt(&own, &mut copy) && !mark_gone(&own, &mut copy) {
+    let moved = games.iter().any(|g| moved_to(&own, g).is_some());
+    if !moved && fresh(&own, &games, settled).is_empty() && !adopt(&own, &mut copy) && !mark_gone(&own, &mut copy) {
         return Ok(0);
     }
     // Again under the lock: two looks at once must not add a game twice.
     let added = change_games(&app, |games| {
+        follow(&own, games); // first, or a moved game counts as a new one
         adopt(&own, games);
         mark_gone(&own, games);
         let new = fresh(&own, games, settled);
@@ -202,6 +266,10 @@ pub async fn scan_folder(app: AppHandle) -> Result<usize, String> {
     own.taken.retain(|dir| Path::new(dir).is_dir()); // deleted and copied there again: welcome back
     own.taken.extend(added.iter().cloned());
     write(&app, &own)?;
+    // Moved games are not new, the page would not look again.
+    if moved {
+        app.emit("games-changed", ()).map_err(err)?;
+    }
     Ok(added.len())
 }
 
@@ -245,6 +313,26 @@ mod tests {
             assert!(check(Path::new(bad)).is_err(), "{bad}");
         }
         assert!(check(&std::env::temp_dir()).is_ok());
+    }
+
+    #[test]
+    fn a_moved_game_keeps_its_entry() {
+        let root = std::env::temp_dir().join(format!("vapor-moved-{}", std::process::id()));
+        fs::create_dir_all(root.join(r"new\One\bin")).unwrap();
+        fs::write(root.join(r"new\One\bin\One.exe"), "x").unwrap();
+        let at = |name: &str| root.join(name).to_string_lossy().into_owned();
+        let own = Own { path: at("new"), ..Own::default() };
+        let game = |id: &str, dir: &str, exe: &str| Game { id: id.into(), source: "manual".into(), dir: at(dir), path: at(&format!(r"{dir}\{exe}")), ..Game::default() };
+        let old = Game { playtime: 100, favorite: true, categories: vec!["Koop".into()], mods: at(r"old\One\Mods"), ..game("a", r"old\One", r"bin\One.exe") };
+        let gone = game("b", r"old\Two", "Two.exe"); // deleted, not moved
+        let twin = Game { playtime: 5, ..game("c", r"new\One", r"bin\One.exe") };
+        let mut games = vec![old, gone, twin];
+        assert!(follow(&own, &mut games) && !follow(&own, &mut games));
+        assert_eq!(games.iter().map(|g| g.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        let one = &games[0];
+        assert_eq!((one.playtime, one.favorite, one.categories.len()), (105, true, 1));
+        assert_eq!((&one.dir, &one.path, &one.mods), (&at(r"new\One"), &at(r"new\One\bin\One.exe"), &at(r"new\One\Mods")));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
