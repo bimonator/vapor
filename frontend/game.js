@@ -427,7 +427,7 @@ const showChoices = (hit, kind) => run(async () => {
   for (const b of document.querySelectorAll('[data-kind]')) b.ariaPressed = String(b.dataset.kind === kind);
   slide($('picker').querySelector('.slider'));
   $('pickName').scrollIntoView({ block: 'start', behavior: 'smooth' }); // the dialog is long, the pictures start below the fold
-  $('choices').className = kind;
+  $('choices').className = `of-${kind}`; // plain "icon" and "hero" are styled elsewhere
   $('choices').replaceChildren(...skeleton('choice', 4));
   const same = () => picked === hit && pickKind === kind && id === current;
   let list = [];

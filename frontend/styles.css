@@ -662,7 +662,7 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #picker .segments { align-self: flex-start; }
 #picker .segments button { min-height: 32px; background: none; }
 #choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size), 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; padding: 4px; --size: 112px; --shape: 2 / 3; }
-#choices.hero { --size: 240px; --shape: 96 / 31; } #choices.logo { --size: 160px; --shape: 2; } #choices.icon { --size: 72px; --shape: 1; }
+#choices.of-hero { --size: 240px; --shape: 96 / 31; } #choices.of-logo { --size: 160px; --shape: 2; } #choices.of-icon { --size: 72px; --shape: 1; }
 dialog .choice { min-height: 0; padding: 0; aspect-ratio: var(--shape); background: var(--bg); overflow: hidden; }
 .choice img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .choice:hover { outline: 2px solid var(--accent); }

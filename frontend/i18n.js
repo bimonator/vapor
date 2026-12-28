@@ -159,7 +159,6 @@ const EN = {
   'Gedrückt halten': 'Keep holding',
   'In den letzten 14 Tagen gespielt': 'Played in the last 14 days',
   '{} installieren auf': 'Install {} on',
-  'Die Dateien bleiben auf der Platte. Zurückholen geht in den Einstellungen': 'The files stay on the drive. You can bring it back in the settings',
   'Erschienen': 'Released',
   'Vor 1 Jahr erschienen': 'Released 1 year ago',
   'Vor {} Jahren erschienen': 'Released {} years ago',
