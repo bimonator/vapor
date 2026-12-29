@@ -223,7 +223,7 @@ fn grab(window: HWND) -> Result<RgbImage, Box<dyn std::error::Error>> {
                 let mut pixels = Vec::with_capacity((width * height * 3) as usize);
                 for y in top..top + height {
                     let row = (mapped.pData as *const u8).add((y * mapped.RowPitch + left * 4) as usize);
-                    for p in std::slice::from_raw_parts(row, (width * 4) as usize).chunks_exact(4) {
+                    for p in std::slice::from_raw_parts(row, (width * 4) as usize).as_chunks::<4>().0 {
                         pixels.extend_from_slice(&[p[2], p[1], p[0]]);
                     }
                 }

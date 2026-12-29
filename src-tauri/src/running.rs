@@ -1,15 +1,67 @@
-//! Which games of the library run right now, and ending one.
+//! Starting programs, which games of the library run right now, and ending one.
 use crate::store::{self, Game};
+use std::ffi::OsStr;
+use std::io;
+use std::os::windows::io::{FromRawHandle, OwnedHandle};
+use std::process::Command;
 use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
-use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ELEVATION_REQUIRED, HWND, LPARAM};
 use windows_sys::Win32::System::ProcessStatus::EnumProcesses;
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess};
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
-use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_HIDE, WM_CLOSE};
+use windows_sys::Win32::UI::Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW, ShellExecuteW};
+use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_HIDE, SW_SHOWNORMAL, WM_CLOSE};
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+/// The arguments as one line, quoted the way Windows programs take them apart again.
+fn command_line<'a>(args: impl Iterator<Item = &'a OsStr>) -> String {
+    let quote = |arg: &OsStr| {
+        let (mut out, mut slashes) = (String::from('"'), 0);
+        for c in arg.to_string_lossy().chars() {
+            if c == '"' {
+                // Backslashes count as such, except in front of a quotation mark.
+                out.push_str(&"\\".repeat(slashes + 1));
+            }
+            slashes = if c == '\\' { slashes + 1 } else { 0 };
+            out.push(c);
+        }
+        out + &"\\".repeat(slashes) + "\""
+    };
+    args.map(quote).collect::<Vec<_>>().join(" ")
+}
+
+/// Starts a program. For one that has to run as administrator Windows asks the user first, which `spawn` alone does not do.
+pub fn spawn(cmd: &mut Command) -> io::Result<OwnedHandle> {
+    match cmd.spawn() {
+        Err(e) if e.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED as i32) => {}
+        started => return started.map(OwnedHandle::from),
+    }
+    let (verb, file, args) = (wide("runas"), wide(&cmd.get_program().to_string_lossy()), wide(&command_line(cmd.get_args())));
+    let dir = cmd.get_current_dir().map(|dir| wide(&dir.to_string_lossy()));
+    let mut order = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpVerb: verb.as_ptr(),
+        lpFile: file.as_ptr(),
+        lpParameters: args.as_ptr(),
+        lpDirectory: dir.as_ref().map_or(std::ptr::null(), |dir| dir.as_ptr()),
+        nShow: SW_SHOWNORMAL,
+        ..Default::default()
+    };
+    // SAFETY: all texts end with a zero and outlive the call, the handle is ours from then on.
+    unsafe {
+        if ShellExecuteExW(&mut order) == 0 || order.hProcess.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(OwnedHandle::from_raw_handle(order.hProcess))
+    }
+}
 
 /// C:\Windows\System32, from Windows itself: the variable SystemRoot could be changed by any program of the user.
 pub fn system_dir() -> String {
@@ -158,7 +210,6 @@ pub fn stop_game(app: AppHandle, id: String) -> Result<(), String> {
     if denied.is_empty() {
         return Ok(());
     }
-    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     // The name goes along: while Windows asks, the game may quit and another program get its number.
     let mut names: Vec<(String, String)> = Vec::new();
     for (pid, exe) in denied.into_iter().filter_map(|pid| Some((pid, program(pid)?))) {
@@ -193,6 +244,49 @@ mod tests {
         let folder = game(r"D:\Games\X", r"D:\Games\X\x.exe");
         assert!(belongs(&folder, r"D:\Games\X\bin\x64.exe", &[]));
         assert!(!belongs(&folder, r"D:\Games\Xy\x.exe", &[]));
+    }
+
+    #[test]
+    fn windows_reads_the_arguments_as_they_were() {
+        use windows_sys::Win32::UI::Shell::CommandLineToArgvW;
+        let args = ["-w", "", r"D:\My Games\", r#"say "hi" & calc"#, r#"a\\"b"#, r"\\nas\x y\\", "%PATH%", "ü"];
+        let line = wide(&format!("x.exe {}", command_line(args.iter().map(OsStr::new))));
+        let mut count = 0;
+        // SAFETY: Windows gives `count` texts that end with a zero. They stay until the test is over.
+        let read: Vec<String> = unsafe {
+            let list = CommandLineToArgvW(line.as_ptr(), &mut count);
+            (1..count as usize).map(|i| *list.add(i)).map(|text| String::from_utf16_lossy(std::slice::from_raw_parts(text, (0..).take_while(|&i| *text.add(i) != 0).count()))).collect()
+        };
+        assert_eq!(read, args);
+    }
+
+    /// Windows asks for permission: cargo test --lib starts_as_administrator -- --ignored
+    #[test]
+    #[ignore]
+    fn starts_as_administrator() {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+        // Not the temp folder: its path can be a short one (NAME~1), which the entry below does not match.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).with_file_name("target").join(format!("vapor admin {}", store::now()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("whoami setup.exe");
+        std::fs::copy(format!(r"{}\cmd.exe", system_dir()), &exe).unwrap();
+        let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).create_subkey(r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers").unwrap().0;
+        key.set_value(&exe, &"~ RUNASADMIN").unwrap();
+        let plain = Command::new(&exe).arg("/c exit").spawn().map(|_| ()).map_err(|e| e.raw_os_error());
+        // `fltmc` answers administrators only.
+        let started = spawn(Command::new(&exe).current_dir(&dir).args(["/c", "fltmc", ">", "out.txt"]));
+        key.delete_value(&exe).unwrap();
+        let mut code = 99;
+        // SAFETY: the handle is open until `started` goes.
+        unsafe {
+            let process = started.as_ref().unwrap().as_raw_handle();
+            WaitForSingleObject(process, 10_000);
+            GetExitCodeProcess(process, &mut code);
+        }
+        let written = dir.join("out.txt").is_file();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((plain, code, written), (Err(Some(ERROR_ELEVATION_REQUIRED as i32)), 0, true));
     }
 
     #[test]

@@ -7,11 +7,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
+use std::os::windows::io::{AsRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::Command;
 use std::sync::Mutex;
-use std::time::Duration;
 use tauri::{AppHandle, Emitter};
+use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
+use windows_sys::Win32::System::Threading::WaitForSingleObject;
 
 const MAX_DEPTH: u8 = 6;
 const MAX_ENTRIES: usize = 20_000;
@@ -475,7 +477,7 @@ fn cover_urls(game: &Game, switch: &str) -> Vec<String> {
     match game.system.as_str() {
         "gamecube" | "wii" => {
             let Some(id) = disc_header(path).0 else { return Vec::new() };
-            regions(id.bytes().nth(3), &["EN", "US", "DE", "JA"])
+            regions(id.as_bytes().get(3).copied(), &["EN", "US", "DE", "JA"])
                 .iter()
                 .map(|r| format!("https://art.gametdb.com/wii/cover/{r}/{id}.png"))
                 .collect()
@@ -484,7 +486,7 @@ fn cover_urls(game: &Game, switch: &str) -> Vec<String> {
             let Some(base) = path.parent().and_then(Path::parent) else { return Vec::new() };
             let id = param_sfo(&base.join("PARAM.SFO")).remove("TITLE_ID");
             let Some(id) = id.filter(|i| i.len() == 9 && i.chars().all(|c| c.is_ascii_alphanumeric())) else { return Vec::new() };
-            regions(id.bytes().nth(2), &["EN", "US", "JA"])
+            regions(id.as_bytes().get(2).copied(), &["EN", "US", "JA"])
                 .iter()
                 .map(|r| format!("https://art.gametdb.com/ps3/cover/{r}/{id}.jpg"))
                 .collect()
@@ -576,11 +578,11 @@ pub fn playing(app: &AppHandle) -> Vec<(String, String)> {
 }
 
 /// The process search cannot tell the games of one emulator apart, so the started process itself is watched.
-fn watch(app: AppHandle, id: String, mut child: Child) {
+fn watch(app: AppHandle, id: String, process: OwnedHandle) {
     let mut seconds = 0;
     loop {
-        std::thread::sleep(Duration::from_secs(1));
-        if !matches!(child.try_wait(), Ok(None)) {
+        // SAFETY: the handle is open as long as `process` lives.
+        if unsafe { WaitForSingleObject(process.as_raw_handle(), 1000) } != WAIT_TIMEOUT {
             break;
         }
         seconds += 1;
@@ -621,12 +623,12 @@ pub fn launch(app: &AppHandle, game: &Game) -> Result<(), String> {
         }
         running.push(game.id.clone());
     }
-    let child = cmd.spawn().map_err(|e| {
+    let process = crate::running::spawn(&mut cmd).map_err(|e| {
         finished(&game.id);
         format!("Start fehlgeschlagen: {e}")
     })?;
     let (app, id) = (app.clone(), game.id.clone());
-    std::thread::spawn(move || watch(app, id, child));
+    std::thread::spawn(move || watch(app, id, process));
     Ok(())
 }
 

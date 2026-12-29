@@ -292,7 +292,7 @@ fn launch_game(app: AppHandle, id: String) -> Result<Option<String>, String> {
         }
     };
     let pad = bridge::start(&app, &game).err();
-    cmd.spawn().map_err(|e| {
+    running::spawn(&mut cmd).map_err(|e| {
         bridge::end(&app);
         format!("Start fehlgeschlagen: {e}")
     })?;
@@ -375,7 +375,7 @@ fn open_uri(uri: &str) -> Command {
 
 /// Without WebView2 there is no window that could say so, Vapor would just not appear.
 fn ask_for_webview2() {
-    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    use running::wide;
     let text = wide("Vapor braucht WebView2 von Microsoft, das auf diesem PC fehlt. OK öffnet die Seite zum Herunterladen.\n\nVapor needs WebView2 from Microsoft, which is missing on this PC. OK opens the download page.");
     // SAFETY: both texts end with a zero and outlive the call.
     let answer = unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), wide("Vapor").as_ptr(), MB_OKCANCEL | MB_ICONINFORMATION) };

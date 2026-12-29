@@ -154,7 +154,9 @@ fn parse_appinfo(b: &[u8], wanted: &HashSet<u64>) -> Vec<(u64, Node)> {
         let names = b.get(names_at..names_at + number(28)?)?;
         let records = names_at + names.len();
         let ids: Vec<(u64, usize)> = index
-            .chunks_exact(80)
+            .as_chunks::<80>()
+            .0
+            .iter()
             .map(|app| (u32::from_le_bytes([app[0], app[1], app[2], app[3]]).into(), u32::from_le_bytes([app[4], app[5], app[6], app[7]]) as usize))
             .filter(|(id, _)| wanted.contains(id))
             .collect();

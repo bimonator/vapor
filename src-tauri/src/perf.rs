@@ -1,7 +1,7 @@
 //! Small numbers over the game: frames, graphics card, processor, memory. Nothing shows until the user presses the key.
 //! Nothing goes into the game. It measures only while the numbers are in sight, once a second.
 //! Frames come from PresentMon (tools folder), which needs the Windows group "Performance Log Users".
-use crate::running;
+use crate::running::{self, wide};
 use crate::shots::{front, rgb};
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader};
@@ -32,10 +32,6 @@ const NO_WINDOW: u32 = 0x0800_0000;
 const SESSION: &str = "VaporFrames";
 /// Performance Log Users, under every language of Windows.
 const GROUP: &str = "S-1-5-32-559";
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain([0]).collect()
-}
 
 // ---- what is measured
 
@@ -597,7 +593,7 @@ mod tests {
             let mut info = BITMAPINFO { bmiHeader: head, ..Default::default() };
             let mut pixels = vec![0u8; (all.right * all.bottom * 4) as usize];
             GetDIBits(dc, bitmap, 0, all.bottom as u32, pixels.as_mut_ptr().cast(), &mut info, DIB_RGB_COLORS);
-            let rgb = pixels.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect();
+            let rgb = pixels.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0]]).collect();
             image::RgbImage::from_raw(all.right as u32, all.bottom as u32, rgb).unwrap().save(file).unwrap();
         }
     }

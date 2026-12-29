@@ -186,6 +186,8 @@ fn read_line(line: &str, now: &mut Progress, trouble: &mut Option<String>) -> bo
         Some("Das Spiel gibt es nur über den Launcher von Ubisoft".into())
     } else if low.contains("not enough") && low.contains("disk space") {
         Some("Auf dem Laufwerk ist zu wenig Platz".into())
+    } else if low.contains("winerror 740") {
+        Some("Das Spiel verlangt Administratorrechte. Bitte Vapor dafür als Administrator starten".into())
     } else if low.contains("game is out of date") {
         Some("Es gibt ein Update. Bitte erst im Menü des Spiels aktualisieren".into())
     } else if low.contains("invalid_token") || low.contains("login failed") || low.contains("no longer valid") {
@@ -628,6 +630,9 @@ mod tests {
         let mut signed_out = None;
         read_line("[EPCAPI] WARNING: Login to EGS API failed with errorCode: errors.com.epicgames.common.oauth.invalid_token", &mut now, &mut signed_out);
         assert_eq!(signed_out.as_deref(), Some(accounts::EXPIRED));
+        let mut admin = None;
+        read_line("OSError: [WinError 740] The requested operation requires elevation", &mut now, &mut admin);
+        assert!(admin.is_some_and(|t| t.contains("Administrator")));
         let mut space = None;
         read_line(" ! Failure: Not enough available disk space! 1.00 GiB < 2.00 GiB", &mut now, &mut space);
         assert_eq!(space.as_deref(), Some("Auf dem Laufwerk ist zu wenig Platz"));
