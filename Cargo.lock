@@ -1146,7 +1146,7 @@ dependencies = [
 
 [[package]]
 name = "game-launcher"
-version = "0.7.0"
+version = "0.8.1"
 dependencies = [
  "feed-rs",
  "image",
